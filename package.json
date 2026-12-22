@@ -1,0 +1,145 @@
+{
+  "name": "gora-vscode",
+  "displayName": "Gora",
+  "description": "Gora language support powered by gorac or an external language server.",
+  "version": "0.1.0",
+  "publisher": "goralang",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/goralang/gora-vscode.git"
+  },
+  "engines": {
+    "vscode": "^1.99.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Formatters"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p .",
+    "vscode:prepublish": "npm run compile && esbuild src/extension.ts --bundle --platform=node --target=node20 --external:vscode --minify --outfile=out/extension.js",
+    "package": "vsce package --out gora-vscode.vsix",
+    "test": "npm run compile && node --test test/*.test.cjs",
+    "test:editor": "npm run compile && node test/run.cjs"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/vscode": "1.99.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "typescript": "5.9.3",
+    "vscode-jsonrpc": "10.0.2"
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "gora",
+        "aliases": [
+          "Gora",
+          "gora"
+        ],
+        "extensions": [
+          ".gr"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gora",
+        "scopeName": "source.gora",
+        "path": "./syntaxes/gora.tmLanguage.json"
+      }
+    ],
+    "commands": [
+      {
+        "command": "gora.check",
+        "title": "Check",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file"
+      },
+      {
+        "command": "gora.run",
+        "title": "Run",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file"
+      },
+      {
+        "command": "gora.dev",
+        "title": "Start Development Server",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "gora.check",
+          "when": "editorLangId == gora && resourceScheme == file && !gora.lsp"
+        },
+        {
+          "command": "gora.run",
+          "when": "editorLangId == gora && resourceScheme == file"
+        },
+        {
+          "command": "gora.dev",
+          "when": "editorLangId == gora && resourceScheme == file"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Gora",
+      "properties": {
+        "gora.compilerPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "gorac",
+          "description": "Compiler executable on PATH or absolute path to gorac, without arguments."
+        },
+        "gora.entry": {
+          "type": "string",
+          "scope": "resource",
+          "default": "",
+          "description": "Workspace-relative .gr entry for Check, Run and Dev. Setting it also checks the entry when saving Gora files in this folder in CLI mode. Leave empty to use the active file manually."
+        },
+        "gora.warnTypes": {
+          "type": "boolean",
+          "scope": "resource",
+          "default": false,
+          "description": "Pass --warn-types to gorac check (Gora 2.1 or later)."
+        },
+        "gora.serverPath": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Optional absolute path to a stdio language server. Replaces CLI diagnostics and formatting. Reload the window after changing."
+        },
+        "gora.serverArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "scope": "machine",
+          "default": [],
+          "description": "Arguments for the language server, one per item. Reload the window after changing."
+        }
+      }
+    }
+  }
+}

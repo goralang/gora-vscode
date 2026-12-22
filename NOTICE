@@ -1,0 +1,7 @@
+Gora for Visual Studio Code
+Copyright 2026 The Gora contributors
+
+https://github.com/goralang/gora-vscode
+
+This extension uses vscode-languageclient and its dependencies.
+Their license notices are included with the packaged dependencies.

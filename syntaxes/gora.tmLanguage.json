@@ -1,0 +1,13 @@
+{
+  "scopeName": "source.gora",
+  "patterns": [
+    { "name": "comment.line.double-slash.gora", "match": "//.*$" },
+    {
+      "name": "string.quoted.double.gora",
+      "begin": "\"", "end": "\"|$",
+      "patterns": [{ "name": "constant.character.escape.gora", "match": "\\\\." }]
+    },
+    { "name": "constant.numeric.integer.gora", "match": "\\b[0-9]+\\b" },
+    { "name": "entity.name.function.gora", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?=\\s*\\()" }
+  ]
+}
