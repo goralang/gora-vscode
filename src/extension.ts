@@ -1,10 +1,13 @@
 import * as vscode from 'vscode';
-import { dirname, isAbsolute } from 'node:path';
+import { isAbsolute } from 'node:path';
 import type { LanguageClient } from 'vscode-languageclient/node';
 import * as gorac from './gorac';
 
 const selector = { language: 'gora', scheme: 'file' };
 let client: LanguageClient | undefined;
+let providers: vscode.Disposable | undefined;
+let queue = Promise.resolve();
+let disposed = false;
 
 function config(uri?: vscode.Uri) {
   return vscode.workspace.getConfiguration('gora', uri);
@@ -44,19 +47,26 @@ function savedEntry(doc: vscode.TextDocument) {
   return file;
 }
 
-async function task(command: 'run' | 'dev') {
+async function task(command: gorac.Action) {
   const doc = active();
-  const file = savedEntry(doc);
   const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
-  const execution = new vscode.ProcessExecution(compiler(), [command, file], {
-    cwd: folder?.uri.fsPath ?? dirname(file)
-  });
-  await vscode.tasks.executeTask(new vscode.Task(
-    { type: 'gora', command, file }, folder ?? vscode.TaskScope.Global, command, 'Gora', execution
-  ));
+  const { cwd, args } = await gorac.invocation(command, doc.fileName, folder?.uri.fsPath,
+    config(doc.uri).get('entry', ''));
+  if (doc.isDirty || vscode.workspace.textDocuments.some(other => other.isDirty &&
+      other.uri.scheme === 'file' && gorac.within(cwd, other.fileName) &&
+      /(?:\.gr|[\\/]gora\.(?:toml|lock|work))$/i.test(other.fileName))) {
+    throw new Error('Save the modified Gora files before running a task.');
+  }
+  // Pass arguments individually, even for entries containing spaces or shell characters.
+  const execution = new vscode.ProcessExecution(compiler(), args, { cwd });
+  const task = new vscode.Task(
+    { type: 'gora', command, cwd }, folder ?? vscode.TaskScope.Global, command, 'Gora', execution
+  );
+  if (command === 'test' || command === 'coverage' || command === 'workTest') task.group = vscode.TaskGroup.Test;
+  await vscode.tasks.executeTask(task);
 }
 
-function cli(context: vscode.ExtensionContext) {
+function cli() {
   const problems = vscode.languages.createDiagnosticCollection('gorac');
   let pending: AbortController | undefined;
   function clear() {
@@ -89,7 +99,7 @@ function cli(context: vscode.ExtensionContext) {
     }
   }
 
-  context.subscriptions.push(
+  return vscode.Disposable.from(
     problems, new vscode.Disposable(() => pending?.abort()),
     vscode.commands.registerCommand('gora.check', () => check(active(), true)),
     vscode.workspace.onDidChangeTextDocument(({ document, contentChanges }) => {
@@ -119,23 +129,95 @@ function cli(context: vscode.ExtensionContext) {
   );
 }
 
+async function stop() {
+  const previous = client;
+  client = undefined;
+  providers?.dispose();
+  providers = undefined;
+  // A failed spawn has no connection. Calling shutdown in StartFailed rejects
+  // and would skip the CLI fallback entirely.
+  if (previous?.isRunning()) await previous.dispose().catch(report);
+}
+
+async function connect(status: vscode.LanguageStatusItem) {
+  status.busy = true;
+  status.text = 'Gora: Starting';
+  status.detail = undefined;
+  status.severity = vscode.LanguageStatusSeverity.Information;
+  await stop();
+  await vscode.commands.executeCommand('setContext', 'gora.lsp', false);
+  if (disposed) return;
+  try {
+    if (config().get('languageServer') !== 'cli') {
+      const external = config().get<string>('serverPath', '');
+      if (external && !isAbsolute(external)) throw new Error('gora.serverPath must be an absolute path.');
+      const command = external || compiler();
+      const version = external ? '' : await gorac.version(command);
+      status.detail = external || version;
+      if (external || gorac.nativeServer(version)) {
+        const args = external ? config().get<string[]>('serverArgs', []) :
+          [vscode.env.language.startsWith('zh') ? '--lang=zh' : '--lang=en', 'lsp', '--stdio'];
+        if (!external && config().get<boolean>('warnTypes')) args.push('--warn-types');
+        const { LanguageClient } = await import('vscode-languageclient/node');
+        if (disposed) return;
+        // Only the native service expects our project and dependency notifications.
+        const watcher = external ? undefined :
+          vscode.workspace.createFileSystemWatcher('**/{*.gr,gora.toml,gora.lock,gora.work}');
+        providers = watcher;
+        client = new LanguageClient('gora', 'Gora', {
+          command, args, options: { shell: false }
+        }, {
+          documentSelector: [selector],
+          synchronize: { fileEvents: watcher },
+          initializationFailedHandler: () => false
+        });
+        await client.start();
+        await vscode.commands.executeCommand('setContext', 'gora.lsp', true);
+        status.text = external ? 'Gora: External LSP' : 'Gora: Native LSP';
+        return;
+      }
+    }
+  } catch (error) {
+    await stop();
+    if (disposed) return;
+    status.severity = vscode.LanguageStatusSeverity.Warning;
+    status.detail = error instanceof Error ? error.message : String(error);
+    void vscode.window.showWarningMessage(
+      'Gora: Language service unavailable. Using CLI mode. Check compiler and server paths.',
+      'Settings'
+    ).then(choice => {
+      if (choice) void vscode.commands.executeCommand('workbench.action.openSettings', '@ext:goralang.gora-vscode');
+    });
+  } finally {
+    status.busy = false;
+  }
+  if (!disposed) {
+    providers = cli();
+    status.text = 'Gora: CLI';
+  }
+}
+
 export async function activate(context: vscode.ExtensionContext) {
   if (!vscode.workspace.isTrusted) return;
-  for (const command of ['run', 'dev'] as const) {
-    context.subscriptions.push(vscode.commands.registerCommand('gora.' + command, () => task(command).catch(report)));
+  const status = vscode.languages.createLanguageStatusItem('gora.service', selector);
+  status.name = 'Gora';
+  status.command = { command: 'gora.restartLanguageServer', title: 'Restart Language Server' };
+  // Serialize changes so that two clients never publish diagnostics for the same buffer.
+  const restart = () => queue = queue.then(() => connect(status)).catch(report);
+  const settings = ['compilerPath', 'languageServer', 'serverPath', 'serverArgs', 'warnTypes'];
+  context.subscriptions.push(status,
+    vscode.commands.registerCommand('gora.restartLanguageServer', restart),
+    vscode.workspace.onDidChangeConfiguration(event => {
+      if (settings.some(key => event.affectsConfiguration('gora.' + key))) void restart();
+    }));
+  for (const action of ['run', 'dev', 'test', 'coverage', 'workCheck', 'workTest'] as const) {
+    context.subscriptions.push(vscode.commands.registerCommand('gora.' + action, () => task(action).catch(report)));
   }
-  const command = config().get<string>('serverPath', '');
-  if (!command) return cli(context);
-  if (!isAbsolute(command)) throw new Error('gora.serverPath must be an absolute path.');
-  await vscode.commands.executeCommand('setContext', 'gora.lsp', true);
-  const { LanguageClient } = await import('vscode-languageclient/node');
-  // The server advertises its own capabilities. Do not also register CLI providers.
-  client = new LanguageClient('gora', 'Gora', {
-    command, args: config().get<string[]>('serverArgs', []), options: { shell: false }
-  }, { documentSelector: [selector] });
-  await client.start();
+  await restart();
 }
 
 export async function deactivate() {
-  await client?.dispose();
+  disposed = true;
+  await queue;
+  await stop();
 }

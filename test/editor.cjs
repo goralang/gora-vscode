@@ -49,7 +49,7 @@ async function tasks(doc, replace) {
 exports.run = async function () {
   const mode = process.env.GORA_TEST;
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
-  const file = path.join(root, 'main.gr');
+  const file = path.join(root, mode === 'project' ? 'demo/src/lib.gr' : 'main.gr');
   const doc = await vscode.workspace.openTextDocument(file);
   const editor = await vscode.window.showTextDocument(doc);
   assert.equal(doc.languageId, 'gora');
@@ -59,20 +59,55 @@ exports.run = async function () {
   const diagnostics = uri => vscode.languages.getDiagnostics(uri).filter(d => d.source === 'gorac');
   const original = doc.getText();
   const replace = text => editor.edit(edit => edit.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), text));
-  if (mode === 'lsp') {
+  if (mode === 'fallback') {
+    await command('gora.check');
+    assert.equal(diagnostics(doc.uri)[0].code, 'E011');
+    const conf = vscode.workspace.getConfiguration('gora');
+    await conf.update('serverPath', '', vscode.ConfigurationTarget.Global);
+    await replace('main()=>{print(unknown)}');
+    await until(() => diagnostics(doc.uri).some(d => d.code === 'E011' &&
+      d.range.start.character === doc.getText().indexOf('unknown')));
+    await conf.update('languageServer', 'cli', vscode.ConfigurationTarget.Global);
+    await until(async () => (await vscode.commands.getCommands()).includes('gora.check') &&
+      !diagnostics(doc.uri).length);
+    await command('editor.action.formatDocument');
+    assert.match(doc.getText(), /main\(\) =>/);
+  } else if (mode === 'project') {
+    const finished = new Map();
+    const subscription = vscode.tasks.onDidEndTaskProcess(e => {
+      const task = e.execution.task;
+      if (task.definition.type === 'gora') finished.set(task.definition.command, e.exitCode);
+    });
+    try {
+      for (const action of ['run', 'test', 'coverage', 'workCheck', 'workTest']) {
+        await command('gora.' + action);
+        await until(() => finished.has(action));
+        assert.equal(finished.get(action), 0, action);
+      }
+    } finally {
+      subscription.dispose();
+    }
+  } else if (mode === 'lsp') {
     const hover = await until(async () => (await command('vscode.executeHoverProvider', doc.uri, new vscode.Position(0, 1)))[0]);
     assert.match(hover.contents[0].value, /via LSP: gora/);
     const edits = await command('vscode.executeFormatDocumentProvider', doc.uri, { insertSpaces: true, tabSize: 4 });
     assert.equal(edits[0].newText, '// via LSP\n');
-  } else if (mode === 'gorac-lsp') {
+  } else if (mode === 'gorac-lsp' || mode === 'native') {
     const issue = await until(() => diagnostics(doc.uri).find(d => d.code === 'E011'));
     assert.equal(issue.range.start.character, original.indexOf('bad'));
     const library = path.join(root, '库.gr');
     fs.writeFileSync(library, 'pub twice(n)=>n+n');
     await replace('import lib "库.gr"\nmain()=>{print(lib.twice(21))}');
     await until(() => !diagnostics(doc.uri).length);
+    if (mode === 'native') {
+      fs.writeFileSync(library, 'pub twice(n)=>bad');
+      await until(() => diagnostics(vscode.Uri.file(library)).find(d => d.code === 'E011'));
+      fs.writeFileSync(library, 'pub twice(n)=>n+n');
+      await until(() => !diagnostics(vscode.Uri.file(library)).length);
+      await command('gora.restartLanguageServer');
+    }
     const pos = doc.positionAt(doc.getText().indexOf('twice') + 1);
-    const [hover] = await command('vscode.executeHoverProvider', doc.uri, pos);
+    const hover = await until(async () => (await command('vscode.executeHoverProvider', doc.uri, pos))[0]);
     assert.equal(hover.contents[0].value, new vscode.MarkdownString().appendText('twice(n)').value);
     const [definition] = await command('vscode.executeDefinitionProvider', doc.uri, pos);
     assert.equal(definition.uri.fsPath, library);

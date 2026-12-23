@@ -1,0 +1,19 @@
+{
+  "description": "Gora language support with native gorac diagnostics, navigation, formatting, project tests and workspace tasks.",
+  "gora.check.title": "Check",
+  "gora.run.title": "Run",
+  "gora.dev.title": "Start Development Server",
+  "gora.test.title": "Test Project",
+  "gora.coverage.title": "Test Project with Coverage",
+  "gora.workCheck.title": "Check Workspace",
+  "gora.workTest.title": "Test Workspace",
+  "gora.restartLanguageServer.title": "Restart Language Server",
+  "gora.compilerPath.description": "Compiler executable on PATH or absolute path to gorac, without arguments.",
+  "gora.entry.description": "Workspace-relative .gr entry for Run, Dev and CLI Check. Enables CLI check on save. When empty, Run and Dev use the nearest Gora project or the active file. CLI Check uses the active file.",
+  "gora.warnTypes.description": "Enable --warn-types for CLI checks and native gorac lsp. The native server uses one window-wide value.",
+  "gora.serverPath.description": "Optional absolute path to an external stdio language server. Leave empty for automatic SDK selection.",
+  "gora.serverArgs.description": "Arguments for the explicit serverPath only, one per item.",
+  "gora.languageServer.description": "Language service mode. Changes apply without reloading the window.",
+  "mode.auto": "Use the configured external server, or native gorac lsp with Gora 2.2+. Older versions use CLI mode.",
+  "mode.cli": "Use gorac check and fmt without starting a language server."
+}

@@ -1,8 +1,8 @@
 {
   "name": "gora-vscode",
   "displayName": "Gora",
-  "description": "Gora language support powered by gorac or an external language server.",
-  "version": "0.1.0",
+  "description": "%description%",
+  "version": "0.2.0",
   "publisher": "goralang",
   "license": "Apache-2.0",
   "repository": {
@@ -70,19 +70,50 @@
     "commands": [
       {
         "command": "gora.check",
-        "title": "Check",
+        "title": "%gora.check.title%",
         "category": "Gora",
-        "enablement": "editorLangId == gora && resourceScheme == file"
+        "enablement": "editorLangId == gora && resourceScheme == file && !gora.lsp"
       },
       {
         "command": "gora.run",
-        "title": "Run",
+        "title": "%gora.run.title%",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file",
+        "icon": "$(play)"
+      },
+      {
+        "command": "gora.dev",
+        "title": "%gora.dev.title%",
         "category": "Gora",
         "enablement": "editorLangId == gora && resourceScheme == file"
       },
       {
-        "command": "gora.dev",
-        "title": "Start Development Server",
+        "command": "gora.test",
+        "title": "%gora.test.title%",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file"
+      },
+      {
+        "command": "gora.coverage",
+        "title": "%gora.coverage.title%",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file"
+      },
+      {
+        "command": "gora.workCheck",
+        "title": "%gora.workCheck.title%",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file"
+      },
+      {
+        "command": "gora.workTest",
+        "title": "%gora.workTest.title%",
+        "category": "Gora",
+        "enablement": "editorLangId == gora && resourceScheme == file"
+      },
+      {
+        "command": "gora.restartLanguageServer",
+        "title": "%gora.restartLanguageServer.title%",
         "category": "Gora",
         "enablement": "editorLangId == gora && resourceScheme == file"
       }
@@ -100,6 +131,33 @@
         {
           "command": "gora.dev",
           "when": "editorLangId == gora && resourceScheme == file"
+        },
+        {
+          "command": "gora.test",
+          "when": "editorLangId == gora && resourceScheme == file"
+        },
+        {
+          "command": "gora.coverage",
+          "when": "editorLangId == gora && resourceScheme == file"
+        },
+        {
+          "command": "gora.workCheck",
+          "when": "editorLangId == gora && resourceScheme == file"
+        },
+        {
+          "command": "gora.workTest",
+          "when": "editorLangId == gora && resourceScheme == file"
+        },
+        {
+          "command": "gora.restartLanguageServer",
+          "when": "editorLangId == gora && resourceScheme == file"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "gora.run",
+          "when": "editorLangId == gora && resourceScheme == file",
+          "group": "navigation@1"
         }
       ]
     },
@@ -110,25 +168,25 @@
           "type": "string",
           "scope": "machine",
           "default": "gorac",
-          "description": "Compiler executable on PATH or absolute path to gorac, without arguments."
+          "description": "%gora.compilerPath.description%"
         },
         "gora.entry": {
           "type": "string",
           "scope": "resource",
           "default": "",
-          "description": "Workspace-relative .gr entry for Check, Run and Dev. Setting it also checks the entry when saving Gora files in this folder in CLI mode. Leave empty to use the active file manually."
+          "description": "%gora.entry.description%"
         },
         "gora.warnTypes": {
           "type": "boolean",
           "scope": "resource",
           "default": false,
-          "description": "Pass --warn-types to gorac check (Gora 2.1 or later)."
+          "description": "%gora.warnTypes.description%"
         },
         "gora.serverPath": {
           "type": "string",
           "scope": "machine",
           "default": "",
-          "description": "Optional absolute path to a stdio language server. Replaces CLI diagnostics and formatting. Reload the window after changing."
+          "description": "%gora.serverPath.description%"
         },
         "gora.serverArgs": {
           "type": "array",
@@ -137,9 +195,33 @@
           },
           "scope": "machine",
           "default": [],
-          "description": "Arguments for the language server, one per item. Reload the window after changing."
+          "description": "%gora.serverArgs.description%"
+        },
+        "gora.languageServer": {
+          "type": "string",
+          "scope": "machine",
+          "enum": [
+            "auto",
+            "cli"
+          ],
+          "default": "auto",
+          "enumDescriptions": [
+            "%mode.auto%",
+            "%mode.cli%"
+          ],
+          "description": "%gora.languageServer.description%"
         }
       }
     }
+  },
+  "keywords": [
+    "gora",
+    "gorac",
+    "lsp",
+    "formatter",
+    "testing"
+  ],
+  "bugs": {
+    "url": "https://github.com/goralang/gora-vscode/issues"
   }
 }

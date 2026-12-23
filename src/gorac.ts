@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 const execute = promisify(execFile);
 const timeout = 30_000;
 
-function within(root: string, file: string) {
+export function within(root: string, file: string) {
   const path = relative(root, file);
   return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);
 }
@@ -75,4 +75,49 @@ export async function format(compiler: string, text: string, signal: AbortSignal
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+export function nativeServer(version: string) {
+  const match = /^gorac v(\d+)\.(\d+)\.\d+(?=[\s+-]|$)/.exec(version);
+  return !!match && (+match[1] > 2 || (+match[1] === 2 && +match[2] >= 2));
+}
+
+export async function version(compiler: string) {
+  const { stdout } = await execute(compiler, ['version'], { timeout: 5000, windowsHide: true });
+  return stdout.trim();
+}
+
+export type Action = 'run' | 'dev' | 'test' | 'coverage' | 'workCheck' | 'workTest';
+
+// Stop at the containing VS Code folder. The compiler owns manifest parsing,
+// entry selection, workspace membership, and dependency resolution.
+async function findRoot(file: string, folder: string | undefined, marker: string) {
+  if (!folder) return;
+  for (let dir = dirname(file); within(folder, dir); dir = dirname(dir)) {
+    try {
+      if ((await stat(join(dir, marker))).isFile()) return dir;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    if (dir === dirname(dir)) break;
+  }
+}
+
+export async function invocation(action: Action, active: string, folder: string | undefined, entry: string) {
+  if (action === 'workCheck' || action === 'workTest') {
+    const cwd = await findRoot(active, folder, 'gora.work');
+    if (!cwd) throw new Error('Open a file under a gora.work workspace in this folder.');
+    return { cwd, args: ['work', action === 'workCheck' ? 'check' : 'test'] };
+  }
+  if (action === 'test' || action === 'coverage') {
+    const cwd = await findRoot(active, folder, 'gora.toml');
+    if (!cwd) throw new Error('Open a file in a Gora project with gora.toml.');
+    return { cwd, args: action === 'test' ? ['test'] : ['test', '--cover'] };
+  }
+  if (!entry) {
+    const cwd = await findRoot(active, folder, 'gora.toml');
+    if (cwd) return { cwd, args: [action] };
+  }
+  const file = entryFile(active, folder, entry);
+  return { cwd: folder ?? dirname(file), args: [action, file] };
 }

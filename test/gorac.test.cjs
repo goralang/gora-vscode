@@ -37,3 +37,44 @@ test('maps code points to UTF-16, including tabs, combining marks and EOF', () =
   assert.deepEqual(columns(text, 4), [5, 6]);
   assert.deepEqual(columns(text, 5), [6, 6]);
 });
+
+const { mkdtemp, mkdir, rm, writeFile } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { nativeServer, invocation } = require('../out/gorac');
+
+test('selects the native server only for recognized Gora 2.2+ binaries', () => {
+  for (const version of ['v2.2.0', 'v2.10.1', 'v3.0.0', 'v2.2.0-rc.1']) {
+    assert.equal(nativeServer('gorac ' + version + ' (hash, LLVM, linux/amd64)'), true);
+  }
+  for (const version of ['gorac v2.1.1', 'gorac v1.99.0', '2.2.0', 'gorac v2.2.0oops', '']) {
+    assert.equal(nativeServer(version), false);
+  }
+});
+
+test('tasks choose the nearest manifest, keep explicit entries and stop at the folder boundary', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'Gora 示例 '));
+  t.after(() => rm(root, {recursive: true, force: true}));
+  const member = path.join(root, 'member');
+  const src = path.join(member, 'src');
+  const lib = path.join(src, 'lib.gr');
+  await mkdir(src, { recursive: true });
+  await writeFile(path.join(root, 'gora.work'), '{}');
+  await writeFile(path.join(root, 'gora.toml'), '');
+  await writeFile(path.join(member, 'gora.toml'), '');
+  for (const [action, args] of Object.entries({
+    test: ['test'], coverage: ['test', '--cover'], run: ['run'], dev: ['dev']
+  })) {
+    assert.deepEqual(await invocation(action, lib, root, ''), {cwd: member, args});
+  }
+  for (const [action, cmd] of [['workCheck', 'check'], ['workTest', 'test']]) {
+    assert.deepEqual(await invocation(action, lib, root, ''), {cwd: root, args: ['work', cmd]});
+    await assert.rejects(invocation(action, lib, member, ''), /gora\.work/);
+  }
+  await assert.rejects(invocation('test', lib, src, ''), /gora\.toml/);
+  assert.deepEqual(await invocation('run', lib, src, ''), {cwd: src, args: ['run', lib]});
+  assert.deepEqual(await invocation('dev', lib, undefined, ''), {cwd: src, args: ['dev', lib]});
+  assert.deepEqual(await invocation('run', lib, root, 'demo & app.gr'), {
+    cwd: root, args: ['run', path.join(root, 'demo & app.gr')]
+  });
+  await assert.rejects(invocation('run', lib, root, '../invalid.gr'), /gora\.entry/);
+});

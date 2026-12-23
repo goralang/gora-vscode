@@ -8,6 +8,12 @@
       "patterns": [{ "name": "constant.character.escape.gora", "match": "\\\\." }]
     },
     { "name": "constant.numeric.integer.gora", "match": "\\b[0-9]+\\b" },
+    { "name": "keyword.control.gora", "match": "\\b(?:if|else|loop|ret|go|import)\\b" },
+    { "name": "storage.modifier.gora", "match": "\\bpub\\b" },
+    { "name": "storage.type.gora", "match": "\\b(?:app|let|type)\\b~?" },
+    { "name": "constant.language.gora", "match": "\\b(?:true|false|none)\\b" },
+    { "name": "keyword.control.route.gora", "match": "\\b(?:GET|POST)\\b(?=\\s+\")" },
+    { "name": "keyword.operator.gora", "match": "=>|<-|&&|\\|\\||==|!=|<=|>=|\\.\\.|\\?" },
     { "name": "entity.name.function.gora", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?=\\s*\\()" }
   ]
 }

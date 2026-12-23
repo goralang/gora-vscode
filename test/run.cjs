@@ -2,26 +2,35 @@
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawnSync, execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 
 const root = process.env.GORA_EXTENSION_PATH || path.resolve(__dirname, '..');
 const { GORAC, VSCODE_EXECUTABLE } = process.env;
-assert(GORAC && path.isAbsolute(GORAC), 'Set GORAC to the absolute path of gorac 2.1.1+');
-for (const mode of ['cli', 'lsp', 'gorac-lsp']) {
+assert(GORAC && path.isAbsolute(GORAC), 'Set GORAC to the absolute path of gorac 2.2+');
+const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback'];
+for (const mode of modes) {
+  if (process.argv.length > 2 && !process.argv.slice(2).includes(mode)) continue;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gora-test-'));
   try {
     const workspace = path.join(dir, '测试 project');
     const profile = path.join(dir, 'profile');
     fs.mkdirSync(workspace);
-    fs.writeFileSync(path.join(workspace, 'main.gr'), 'main()=>{print("😀") print(bad)}');
+    if (mode === 'project') {
+      execFileSync(GORAC, ['init', 'demo'], {cwd: workspace});
+      execFileSync(GORAC, ['work', 'init', 'demo'], {cwd: workspace});
+    } else {
+      fs.writeFileSync(path.join(workspace, 'main.gr'), 'main()=>{print("😀") print(bad)}');
+    }
     fs.mkdirSync(path.join(profile, 'User'), { recursive: true });
     fs.writeFileSync(path.join(profile, 'User/settings.json'), JSON.stringify({
       'telemetry.telemetryLevel': 'off', 'update.mode': 'none',
       'gora.compilerPath': GORAC,
-      'gora.entry': 'main.gr',
+      ...(mode === 'cli' ? { 'gora.languageServer': 'cli', 'gora.entry': 'main.gr' } : {}),
       'gora.warnTypes': true,
-      ...(mode === 'gorac-lsp' ? {
+      ...(mode === 'fallback' ? {
+        'gora.serverPath': path.join(dir, 'not-installed')
+      } : mode === 'gorac-lsp' ? {
         'gora.serverPath': GORAC, 'gora.serverArgs': ['--lang=zh', 'lsp', '--stdio', '--warn-types']
       } : mode === 'lsp' ? {
         'gora.serverPath': process.execPath, 'gora.serverArgs': [path.join(__dirname, 'server.cjs')]

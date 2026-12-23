@@ -1,0 +1,19 @@
+{
+  "description": "使用 gorac 提供 Gora 诊断、导航、格式化、项目测试与工作区任务。",
+  "gora.check.title": "检查",
+  "gora.run.title": "运行",
+  "gora.dev.title": "启动开发服务器",
+  "gora.test.title": "测试项目",
+  "gora.coverage.title": "测试项目并统计覆盖率",
+  "gora.workCheck.title": "检查工作区",
+  "gora.workTest.title": "测试工作区",
+  "gora.restartLanguageServer.title": "重启语言服务器",
+  "gora.compilerPath.description": "PATH 中的编译器名称或 gorac 可执行文件的绝对路径，不含参数。",
+  "gora.entry.description": "运行、开发服务和命令行检查使用的 .gr 入口，相对于工作区文件夹。设置后，命令行模式在保存时检查入口。留空时，运行和开发服务优先使用最近的项目，命令行检查使用当前文件。",
+  "gora.warnTypes.description": "给命令行检查和原生语言服务启用 --warn-types。原生服务对整个窗口使用同一设置。",
+  "gora.serverPath.description": "外部标准输入输出语言服务器的绝对路径。留空时自动选择 SDK。",
+  "gora.serverArgs.description": "仅用于指定了 serverPath 的服务器，每项为一个参数。",
+  "gora.languageServer.description": "语言服务模式。修改后自动生效，无需重新加载窗口。",
+  "mode.auto": "优先使用指定的外部服务，否则用 Gora 2.2 起内置的 gorac lsp，旧版回退到命令行。",
+  "mode.cli": "使用 gorac check 和 fmt，不启动语言服务器。"
+}
