@@ -1,0 +1,33 @@
+{
+  "Gora 2.3 · Typed function": {
+    "prefix": "grfn",
+    "body": [
+      "${1:twice}(${2:n}: ${3:int}): ${4:int} => ${5:${2} + ${2}}$0"
+    ],
+    "description": "Gora 2.3 · Declare a function with parameter and return types"
+  },
+  "Gora 2.3 · Loop with early exit": {
+    "prefix": "grloop",
+    "body": [
+      "loop ${1:item} in ${2:[-1, 1, 0]} {",
+      "    if ${1} < 0 { continue }",
+      "    if ${1} == 0 { break }",
+      "    ${3:print(${1})}",
+      "}$0"
+    ],
+    "description": "Gora 2.3 · Skip negative values and stop at zero"
+  },
+  "Gora 2.3 · JSON integer field": {
+    "prefix": "grjson",
+    "body": [
+      "import json \"std/json\"",
+      "",
+      "${1:readPort}(${2:raw}: string): result[int, string] => {",
+      "    let settings = json.decode(${2})?",
+      "    let field = json.get(settings, \"${3:port}\")?",
+      "    ret json.as_int(field)",
+      "}$0"
+    ],
+    "description": "Gora 2.3 · Decode a JSON integer field with std/json at file scope"
+  }
+}

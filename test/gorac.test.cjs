@@ -43,7 +43,7 @@ const { tmpdir } = require('node:os');
 const { nativeServer, invocation } = require('../out/gorac');
 
 test('selects the native server only for recognized Gora 2.2+ binaries', () => {
-  for (const version of ['v2.2.0', 'v2.10.1', 'v3.0.0', 'v2.2.0-rc.1']) {
+  for (const version of ['v2.2.0', 'v2.3.0', 'v2.10.1', 'v3.0.0', 'v2.2.0-rc.1']) {
     assert.equal(nativeServer('gorac ' + version + ' (hash, LLVM, linux/amd64)'), true);
   }
   for (const version of ['gorac v2.1.1', 'gorac v1.99.0', '2.2.0', 'gorac v2.2.0oops', '']) {

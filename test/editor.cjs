@@ -59,7 +59,10 @@ exports.run = async function () {
   const diagnostics = uri => vscode.languages.getDiagnostics(uri).filter(d => d.source === 'gorac');
   const original = doc.getText();
   const replace = text => editor.edit(edit => edit.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), text));
-  if (mode === 'fallback') {
+  if (mode === 'features') {
+    await until(() => diagnostics(doc.uri).some(d => d.code === 'E011'));
+    await require('./features.cjs').features(root, until);
+  } else if (mode === 'fallback') {
     await command('gora.check');
     assert.equal(diagnostics(doc.uri)[0].code, 'E011');
     const conf = vscode.workspace.getConfiguration('gora');

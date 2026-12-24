@@ -2,7 +2,7 @@
   "name": "gora-vscode",
   "displayName": "Gora",
   "description": "%description%",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "goralang",
   "license": "Apache-2.0",
   "repository": {
@@ -44,7 +44,9 @@
     "@vscode/vsce": "4.1.1",
     "esbuild": "0.28.2",
     "typescript": "5.9.3",
-    "vscode-jsonrpc": "10.0.2"
+    "vscode-jsonrpc": "10.0.2",
+    "vscode-oniguruma": "2.0.1",
+    "vscode-textmate": "9.4.1"
   },
   "contributes": {
     "languages": [
@@ -65,6 +67,12 @@
         "language": "gora",
         "scopeName": "source.gora",
         "path": "./syntaxes/gora.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "gora",
+        "path": "./snippets/gora.json"
       }
     ],
     "commands": [

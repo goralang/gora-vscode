@@ -9,6 +9,10 @@ const root = process.env.GORA_EXTENSION_PATH || path.resolve(__dirname, '..');
 const { GORAC, VSCODE_EXECUTABLE } = process.env;
 assert(GORAC && path.isAbsolute(GORAC), 'Set GORAC to the absolute path of gorac 2.2+');
 const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback'];
+const version = execFileSync(GORAC, ['version'], { encoding: 'utf8' });
+const sdk = /^gorac v(\d+)\.(\d+)\./.exec(version);
+assert(sdk && (+sdk[1] > 2 || (+sdk[1] === 2 && +sdk[2] >= 2)), version);
+if (+sdk[1] > 2 || +sdk[2] >= 3) modes.push('features');
 for (const mode of modes) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(mode)) continue;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gora-test-'));

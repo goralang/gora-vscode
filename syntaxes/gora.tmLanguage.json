@@ -7,13 +7,45 @@
       "begin": "\"", "end": "\"|$",
       "patterns": [{ "name": "constant.character.escape.gora", "match": "\\\\." }]
     },
+    {
+      "match": "(?:^|(?<=[{}]))[ \\t]*(break|continue)(?=\\s*(?:}|//|$))",
+      "captures": { "1": { "name": "keyword.control.loop.gora" } }
+    },
+    {
+      "name": "meta.function.parameters.gora",
+      "begin": "^\\s*(?:(pub)\\s+)?([a-zA-Z_][a-zA-Z_0-9]*)\\s*\\((?=[^()\"/]*\\)\\s*(?::|=>))",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.gora" },
+        "2": { "name": "entity.name.function.gora" }
+      },
+      "end": "\\)",
+      "patterns": [
+        { "name": "variable.parameter.gora", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?=\\s*(?:[:,)]|$))" },
+        { "include": "#annotation" }
+      ]
+    },
+    { "include": "#returnType" },
+    { "name": "constant.numeric.float.gora", "match": "\\b(?:0|[1-9][0-9]*)(?:\\.[0-9]+(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)\\b" },
     { "name": "constant.numeric.integer.gora", "match": "\\b[0-9]+\\b" },
     { "name": "keyword.control.gora", "match": "\\b(?:if|else|loop|ret|go|import)\\b" },
     { "name": "storage.modifier.gora", "match": "\\bpub\\b" },
     { "name": "storage.type.gora", "match": "\\b(?:app|let|type)\\b~?" },
     { "name": "constant.language.gora", "match": "\\b(?:true|false|none)\\b" },
-    { "name": "keyword.control.route.gora", "match": "\\b(?:GET|POST)\\b(?=\\s+\")" },
+    { "name": "keyword.control.route.gora", "match": "\\b(?:GET|POST)\\b(?=\\s*\")" },
     { "name": "keyword.operator.gora", "match": "=>|<-|&&|\\|\\||==|!=|<=|>=|\\.\\.|\\?" },
     { "name": "entity.name.function.gora", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?=\\s*\\()" }
-  ]
+  ],
+  "repository": {
+    "annotation": {
+      "match": ":\\s*([a-zA-Z_][a-zA-Z_0-9]*(?:\\.[a-zA-Z_][a-zA-Z_0-9]*)?)",
+      "captures": { "1": { "name": "storage.type.gora" } }
+    },
+    "returnType": {
+      "begin": "(?<=\\))\\s*:",
+      "end": "(?==>|//|$)",
+      "patterns": [
+        { "name": "storage.type.gora", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?:\\.[a-zA-Z_][a-zA-Z_0-9]*)?" }
+      ]
+    }
+  }
 }

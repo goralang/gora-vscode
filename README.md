@@ -1,6 +1,6 @@
 # Gora for VS Code
 
-在 VS Code 中编辑、运行和测试 `.gr` 文件。扩展把语言分析和项目操作交给本机的 `gorac`，不下载或捆绑编译器。使用 [Gora v2.2.0](https://github.com/goralang/Gora/releases/tag/v2.2.0) 时，打开文件即可启用原生语言服务，无需 Python。
+在 VS Code 中编辑、运行和测试 `.gr` 文件。扩展把语言分析和项目操作交给本机的 `gorac`，不下载或捆绑编译器。使用 [Gora v2.3.0](https://github.com/goralang/Gora/releases/tag/v2.3.0) 时，打开文件即可启用原生语言服务，无需 Python。
 
 ## 安装
 
@@ -8,7 +8,7 @@
 2. 从 [GitHub Releases](https://github.com/goralang/gora-vscode/releases/latest) 下载 `.vsix` 和 `SHA256SUMS`。核对 SHA-256 后，在扩展视图的“…”菜单选择“从 VSIX 安装”。也可以在下载目录运行以下命令。
 
 ```sh
-code --install-extension ./gora-vscode-0.2.0.vsix
+code --install-extension ./gora-vscode-0.3.0.vsix
 ```
 
 3. 打开可信文件夹中的 `.gr` 文件。使用 SSH、WSL 或开发容器时，请在工作区所在环境安装扩展和 SDK。扩展不会在不受信任的工作区启动工具。
@@ -62,6 +62,20 @@ code .
 
 运行和开发服务优先使用 `gora.entry` 指定的文件，工作目录为 VS Code 文件夹。留空时使用最近的项目根目录，由 `gorac` 选择默认入口。没有项目时使用当前文件。任务读取磁盘内容，执行前请保存改动。
 
+## Gora 2.3 代码片段与符号搜索
+
+在 `.gr` 文件中输入前缀并选中补全项，按 Tab 切换占位符。也可用“插入代码片段”命令查找 `Gora 2.3`。片段需要 2.3 SDK，使用 2.2 时仍可编辑、运行和测试原有项目。
+
+| 前缀 | 插入位置 | 默认示例 |
+| --- | --- | --- |
+| `grfn` | 文件顶层 | `twice(n: int): int => n + n`，在 `main` 中调用 `print(twice(21))` 输出 `42` |
+| `grloop` | 函数体 | 遍历 `[-1, 1, 0]`，跳过负数，遇零退出，输出 `1` |
+| `grjson` | 文件开头 | 导入 `std/json` 并定义 `readPort`，严格读取整数字段，返回 `result[int, string]`。已有同名导入时只保留一份 |
+
+扩展为小数、科学计数法、函数类型标注和独立的 `break`、`continue` 语句着色。使用 2.3 原生服务时，在可信工作区打开任意 `.gr` 文件，执行“转到工作区中的符号”，即可查找未打开源码中的函数、类型和路由。搜索优先使用未保存的内容。取消搜索后可立即发起新查询。
+
+2.2 原生服务仅搜索打开的文档。2.3 会按需读取工作区目录，跳过隐藏项、符号链接、`vendor`、`node_modules` 和 `dist`，每次最多返回 256 项。详见[搜索范围与资源限制](https://github.com/goralang/Gora/blob/v2.3.0/docs/guides/lsp.md#工作区符号搜索)。
+
 ## 语言服务与格式化
 
 `gora.languageServer` 默认为 `auto`。显式配置的 `gora.serverPath` 优先。未指定时，扩展通过 `gorac version` 识别 2.2 及以上版本，启动 `gorac lsp --stdio`。旧版、无法识别版本或启动失败时使用 CLI。切换模式、编译器、服务器路径或参数后自动重新连接。原地升级 SDK 后可执行“重启语言服务器”。
@@ -92,5 +106,7 @@ npm test
 GORAC=/absolute/path/to/gorac npm run test:editor
 npm run package
 ```
+
+单元测试使用 TextMate 和 Oniguruma 验证实际着色。传入 2.3 SDK 时，宿主测试还会在临时工作区查找磁盘和未保存的符号、通过标准输入输出验证请求取消与后续查询、插入并运行三个片段。
 
 [变更记录](CHANGELOG.md) · [Apache-2.0](LICENSE) · [NOTICE](NOTICE)
