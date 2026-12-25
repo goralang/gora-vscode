@@ -56,6 +56,19 @@ test('signatures distinguish parameters, qualified types and result types from v
   assert.deepEqual(tokens(source, 'storage.type'), ['float', 'lib.Span', 'result', 'float', 'Err', 'string', 'string', 'let']);
 });
 
+test('Gora 2.4 array types are scoped to parameter and return annotations', () => {
+  const source = [
+    'pub keep(xs:[int], names: [ string ], other): [int] => xs[1..]',
+    'words(xs: [string]):[ string ]=>xs',
+    'print([int], xs[string], { names: [string] }, "[int]") // xs: [string]',
+    'print(xs[1..3])'
+  ].join('\n');
+  assert.deepEqual(tokens(source, 'variable.parameter'), ['xs', 'names', 'other', 'xs']);
+  assert.deepEqual(tokens(source, 'storage.type'), ['int', 'string', 'int', 'string', 'string']);
+  assert.deepEqual(tokens(source, 'constant.numeric.integer'), ['1', '1', '3']);
+  assert.deepEqual(tokens('f(a: [float], b: [[int]], c: [stringer]) => a', 'storage.type'), []);
+});
+
 test('an unfinished call does not swallow the next line', () => {
   const source = 'print(\n    "continue"\n)\nmain() => { print(1.25) }';
   assert.deepEqual(tokens(source, 'constant.numeric.float'), ['1.25']);

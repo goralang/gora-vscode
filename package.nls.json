@@ -2,6 +2,7 @@
   "description": "Gora language support with native gorac diagnostics, navigation, formatting, project tests and workspace tasks.",
   "gora.check.title": "Check",
   "gora.run.title": "Run",
+  "gora.runFile.title": "Run Gora File",
   "gora.dev.title": "Start Development Server",
   "gora.test.title": "Test Project",
   "gora.coverage.title": "Test Project with Coverage",

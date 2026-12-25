@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { isAbsolute } from 'node:path';
+import { basename, isAbsolute } from 'node:path';
 import type { LanguageClient } from 'vscode-languageclient/node';
 import * as gorac from './gorac';
 
@@ -27,7 +27,8 @@ function entry(doc: vscode.TextDocument) {
 }
 
 function report(error: unknown) {
-  const message = (error as NodeJS.ErrnoException).code === 'ENOENT'
+  const failure = error as NodeJS.ErrnoException;
+  const message = failure.code === 'ENOENT' && failure.syscall?.startsWith('spawn')
     ? 'Cannot find gorac. Install the SDK or set gora.compilerPath to the executable.'
     : error instanceof Error ? error.message : String(error);
   void vscode.window.showErrorMessage('Gora: ' + message);
@@ -47,20 +48,28 @@ function savedEntry(doc: vscode.TextDocument) {
   return file;
 }
 
-async function task(command: gorac.Action) {
-  const doc = active();
-  const folder = vscode.workspace.getWorkspaceFolder(doc.uri);
-  const { cwd, args } = await gorac.invocation(command, doc.fileName, folder?.uri.fsPath,
-    config(doc.uri).get('entry', ''));
-  if (doc.isDirty || vscode.workspace.textDocuments.some(other => other.isDirty &&
-      other.uri.scheme === 'file' && gorac.within(cwd, other.fileName) &&
-      /(?:\.gr|[\\/]gora\.(?:toml|lock|work))$/i.test(other.fileName))) {
+async function task(command: gorac.Action, resource?: vscode.Uri) {
+  // Explorer and tab menus can target a file other than the active editor.
+  const uri = resource ?? active().uri;
+  if (uri.scheme !== 'file') throw new Error('Select a local Gora file to run.');
+  const folder = vscode.workspace.getWorkspaceFolder(uri);
+  const { cwd, args } = await gorac.invocation(command, uri.fsPath, folder?.uri.fsPath,
+    config(uri).get('entry', ''));
+  const dirty = vscode.workspace.textDocuments.some(doc => {
+    if (!doc.isDirty || doc.uri.scheme !== 'file') return false;
+    return doc.fileName === uri.fsPath || (gorac.within(cwd, doc.fileName) &&
+      /(?:\.gr|[\\/]gora\.(?:toml|lock|work))$/i.test(doc.fileName));
+  });
+  if (dirty) {
     throw new Error('Save the modified Gora files before running a task.');
   }
   // Pass arguments individually, even for entries containing spaces or shell characters.
   const execution = new vscode.ProcessExecution(compiler(), args, { cwd });
+  const definition = { type: 'gora', command, cwd };
   const task = new vscode.Task(
-    { type: 'gora', command, cwd }, folder ?? vscode.TaskScope.Global, command, 'Gora', execution
+    command === 'runFile' ? { ...definition, file: uri.fsPath } : definition,
+    folder ?? vscode.TaskScope.Global, command === 'runFile' ? 'run ' + basename(uri.fsPath) : command,
+    'Gora', execution
   );
   if (command === 'test' || command === 'coverage' || command === 'workTest') task.group = vscode.TaskGroup.Test;
   await vscode.tasks.executeTask(task);
@@ -207,6 +216,7 @@ export async function activate(context: vscode.ExtensionContext) {
   const settings = ['compilerPath', 'languageServer', 'serverPath', 'serverArgs', 'warnTypes'];
   context.subscriptions.push(status,
     vscode.commands.registerCommand('gora.restartLanguageServer', restart),
+    vscode.commands.registerCommand('gora.runFile', (uri?: vscode.Uri) => task('runFile', uri).catch(report)),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (settings.some(key => event.affectsConfiguration('gora.' + key))) void restart();
     }));

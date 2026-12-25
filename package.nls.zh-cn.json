@@ -2,6 +2,7 @@
   "description": "使用 gorac 提供 Gora 诊断、导航、格式化、项目测试与工作区任务。",
   "gora.check.title": "检查",
   "gora.run.title": "运行",
+  "gora.runFile.title": "运行 Gora 文件",
   "gora.dev.title": "启动开发服务器",
   "gora.test.title": "测试项目",
   "gora.coverage.title": "测试项目并统计覆盖率",

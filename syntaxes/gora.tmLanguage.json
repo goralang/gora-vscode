@@ -37,8 +37,11 @@
   ],
   "repository": {
     "annotation": {
-      "match": ":\\s*([a-zA-Z_][a-zA-Z_0-9]*(?:\\.[a-zA-Z_][a-zA-Z_0-9]*)?)",
-      "captures": { "1": { "name": "storage.type.gora" } }
+      "match": ":\\s*(?:([a-zA-Z_][a-zA-Z_0-9]*(?:\\.[a-zA-Z_][a-zA-Z_0-9]*)?)|\\[\\s*(int|string)\\s*\\])",
+      "captures": {
+        "1": { "name": "storage.type.gora" },
+        "2": { "name": "storage.type.gora" }
+      }
     },
     "returnType": {
       "begin": "(?<=\\))\\s*:",

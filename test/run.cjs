@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const root = process.env.GORA_EXTENSION_PATH || path.resolve(__dirname, '..');
 const { GORAC, VSCODE_EXECUTABLE } = process.env;
 assert(GORAC && path.isAbsolute(GORAC), 'Set GORAC to the absolute path of gorac 2.2+');
-const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback'];
+const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback', 'run-file'];
 const version = execFileSync(GORAC, ['version'], { encoding: 'utf8' });
 const sdk = /^gorac v(\d+)\.(\d+)\./.exec(version);
 assert(sdk && (+sdk[1] > 2 || (+sdk[1] === 2 && +sdk[2] >= 2)), version);
@@ -31,6 +31,7 @@ for (const mode of modes) {
       'telemetry.telemetryLevel': 'off', 'update.mode': 'none',
       'gora.compilerPath': GORAC,
       ...(mode === 'cli' ? { 'gora.languageServer': 'cli', 'gora.entry': 'main.gr' } : {}),
+      ...(mode === 'run-file' ? { 'gora.entry': 'main.gr' } : {}),
       'gora.warnTypes': true,
       ...(mode === 'fallback' ? {
         'gora.serverPath': path.join(dir, 'not-installed')

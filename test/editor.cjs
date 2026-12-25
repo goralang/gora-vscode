@@ -46,9 +46,57 @@ async function tasks(doc, replace) {
   }
 }
 
-exports.run = async function () {
-  const mode = process.env.GORA_TEST;
-  const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
+async function runFile(root) {
+  const dir = path.join(root, '子目录 with spaces');
+  fs.mkdirSync(dir);
+  const selected = vscode.Uri.file(path.join(dir, '甲 & 乙.gr'));
+  const proof = path.join(dir, 'ran.txt');
+  fs.writeFileSync(selected.fsPath, [
+    'main() => {',
+    '    write_file("ran.txt", "selected") ? {',
+    '        ok(done) => { print("done") }',
+    '        err(reason) => { exit(1) }',
+    '    }',
+    '}'
+  ].join('\n'));
+  const ended = [];
+  const sub = vscode.tasks.onDidEndTaskProcess(e => {
+    if (e.execution.task.definition.type === 'gora') ended.push(e);
+  });
+  async function run(...args) {
+    const index = ended.length;
+    await vscode.commands.executeCommand('gora.runFile', ...args);
+    const result = await until(() => ended[index]);
+    assert.equal(result.exitCode, 0);
+    assert.equal(result.execution.task.definition.command, 'runFile');
+    assert.equal(fs.readFileSync(proof, 'utf8'), 'selected');
+    fs.unlinkSync(proof);
+  }
+  try {
+    // Explorer must be able to activate the extension before any editor opens.
+    await vscode.commands.executeCommand('workbench.action.closeAllEditors');
+    assert.equal(vscode.window.activeTextEditor, undefined);
+    await run(selected);
+    assert.ok(!vscode.workspace.textDocuments.some(doc => doc.fileName === selected.fsPath));
+    // The active editor and configured entry both point at an invalid program.
+    const other = await vscode.window.showTextDocument(vscode.Uri.file(path.join(root, 'main.gr')));
+    await run(selected);
+    assert.equal(vscode.window.activeTextEditor.document.fileName, other.document.fileName);
+    const editor = await vscode.window.showTextDocument(selected);
+    await run();
+    assert.ok(await editor.edit(edit => edit.insert(new vscode.Position(0, 0), '// unsaved\n')));
+    await vscode.commands.executeCommand('gora.runFile', selected);
+    await wait(300);
+    assert.ok(editor.document.isDirty);
+    assert.ok(!fs.existsSync(proof));
+    assert.equal(ended.length, 3);
+    assert.ok(!vscode.tasks.taskExecutions.some(e => e.task.definition.type === 'gora'));
+  } finally {
+    sub.dispose();
+  }
+}
+
+async function checkEditor(root, mode) {
   const file = path.join(root, mode === 'project' ? 'demo/src/lib.gr' : 'main.gr');
   const doc = await vscode.workspace.openTextDocument(file);
   const editor = await vscode.window.showTextDocument(doc);
@@ -139,6 +187,13 @@ exports.run = async function () {
     assert.equal(diagnostics(doc.uri).length, 0);
     await tasks(doc, replace);
   }
+}
+
+exports.run = async function () {
+  const mode = process.env.GORA_TEST;
+  const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
+  if (mode === 'run-file') await runFile(root);
+  else await checkEditor(root, mode);
   console.log('PASSED Gora extension host: ' + mode);
   fs.writeFileSync(path.join(root, 'passed'), mode);
 };

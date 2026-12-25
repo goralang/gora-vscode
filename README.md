@@ -1,6 +1,6 @@
 # Gora for VS Code
 
-在 VS Code 中编辑、运行和测试 `.gr` 文件。扩展把语言分析和项目操作交给本机的 `gorac`，不下载或捆绑编译器。使用 [Gora v2.3.0](https://github.com/goralang/Gora/releases/tag/v2.3.0) 时，打开文件即可启用原生语言服务，无需 Python。
+在 VS Code 中编辑、运行和测试 `.gr` 文件。在资源管理器、编辑器或文件标签页中右键选择“运行 Gora 文件”，即可在任务终端查看输出。扩展把语言分析和项目操作交给本机的 `gorac`，不下载或捆绑编译器。推荐使用 [Gora v2.4.0](https://github.com/goralang/Gora/releases/tag/v2.4.0)。
 
 ## 安装
 
@@ -8,7 +8,7 @@
 2. 从 [GitHub Releases](https://github.com/goralang/gora-vscode/releases/latest) 下载 `.vsix` 和 `SHA256SUMS`。核对 SHA-256 后，在扩展视图的“…”菜单选择“从 VSIX 安装”。也可以在下载目录运行以下命令。
 
 ```sh
-code --install-extension ./gora-vscode-0.3.0.vsix
+code --install-extension ./gora-vscode-0.4.0.vsix
 ```
 
 3. 打开可信文件夹中的 `.gr` 文件。使用 SSH、WSL 或开发容器时，请在工作区所在环境安装扩展和 SDK。扩展不会在不受信任的工作区启动工具。
@@ -23,7 +23,7 @@ code --install-extension ./gora-vscode-0.3.0.vsix
 
 ## 第一次运行
 
-将下面的程序保存为 `main.gr`。点击编辑器右上角的运行按钮，终端应输出 `42`。把 `21` 改成 `bad`，原生语言服务会在保存前报告 E011。恢复后在 `twice` 调用处按 F12 跳转到定义。
+将下面的程序保存为 `main.gr`。在编辑器正文、标签页或左侧资源管理器中右键单击这个文件，选择**运行 Gora 文件**（Run Gora File）。终端应输出 `42`。把 `21` 改成 `bad`，原生语言服务会在保存前报告 E011。恢复后在 `twice` 调用处按 F12 跳转到定义。
 
 ```gora
 twice(n) => n + n
@@ -33,11 +33,14 @@ main() => {
 }
 ```
 
+右键运行以所选文件的目录为工作目录。即使没有打开文件，也可以在资源管理器中单选一个已保存的 `.gr` 文件运行。若选中的是库文件，请用编辑器右上角的运行按钮启动项目入口。若看不到菜单，请检查文件扩展名和工作区信任状态，更新扩展后可执行“重新加载窗口”。
+
 查看状态栏中的语言状态，确认正在使用原生服务、外部服务或 CLI。在命令面板搜索 `Gora`。命令和设置支持简体中文与英文。
 
 | 操作 | 交给工具链的工作 |
 | --- | --- |
-| 运行 / Run | `gorac run` |
+| 运行 Gora 文件 / Run Gora File | `gorac run <文件>`，直接运行右键所选文件。命令面板中使用当前文件 |
+| 运行 / Run | 编辑器右上角的按钮。依次选择 `gora.entry`、最近的项目入口或当前文件 |
 | 启动开发服务器 / Start Development Server | `gorac dev`，用 Ctrl+C 或终止任务停服 |
 | 测试项目 / Test Project | 在最近的 `gora.toml` 所在目录执行 `gorac test` |
 | 测试项目并统计覆盖率 / Test Project with Coverage | `gorac test --cover`，在任务终端查看行和分支覆盖率 |
@@ -60,11 +63,23 @@ code .
 
 打开 `api/src/lib.gr`，选择“测试项目”只测试 `api`，选择“测试工作区”会测试两个成员。扩展从当前文件向上查找清单，止于所在的 VS Code 文件夹。要使用上层的 `gora.work`，请打开包含它的目录。扩展不会自动下载依赖，首次使用请按[项目指南](https://github.com/goralang/Gora/blob/main/docs/guides/projects.md)自行执行 `gorac install`。
 
-运行和开发服务优先使用 `gora.entry` 指定的文件，工作目录为 VS Code 文件夹。留空时使用最近的项目根目录，由 `gorac` 选择默认入口。没有项目时使用当前文件。任务读取磁盘内容，执行前请保存改动。
+“运行”和“启动开发服务器”优先使用 `gora.entry` 指定的文件，工作目录为 VS Code 文件夹。留空时使用最近的项目根目录，由 `gorac` 选择默认入口。没有项目时使用当前文件。“运行 Gora 文件”始终使用选中的源码，跳过 `gora.entry` 和项目入口。任务读取磁盘内容，执行前请保存改动。
+
+## Gora 2.4 数组标注
+
+扩展支持函数参数和返回值中的 `[int]` 和 `[string]` 着色。搭配 2.4 SDK，原生语言服务会在悬停和补全中显示[数组签名](https://github.com/goralang/Gora/blob/v2.4.0/docs/spec/01-language.md#一维数组标注)。将下面的程序另存为 `scores.gr`，右键运行可输出 `90`。
+
+```gora
+second(scores: [int]): int => scores[1]
+
+main() => {
+    print(second([80, 90, 100]))
+}
+```
 
 ## Gora 2.3 代码片段与符号搜索
 
-在 `.gr` 文件中输入前缀并选中补全项，按 Tab 切换占位符。也可用“插入代码片段”命令查找 `Gora 2.3`。片段需要 2.3 SDK，使用 2.2 时仍可编辑、运行和测试原有项目。
+在 `.gr` 文件中输入前缀并选中补全项，按 Tab 切换占位符。也可用“插入代码片段”命令查找 `Gora 2.3`。片段需要 2.3 或更高版本的 SDK，使用 2.2 时仍可编辑、运行和测试原有项目。
 
 | 前缀 | 插入位置 | 默认示例 |
 | --- | --- | --- |
@@ -107,6 +122,6 @@ GORAC=/absolute/path/to/gorac npm run test:editor
 npm run package
 ```
 
-单元测试使用 TextMate 和 Oniguruma 验证实际着色。传入 2.3 SDK 时，宿主测试还会在临时工作区查找磁盘和未保存的符号、通过标准输入输出验证请求取消与后续查询、插入并运行三个片段。
+单元测试使用 TextMate 和 Oniguruma 验证实际着色。宿主测试覆盖无活动编辑器、其他文件处于活动状态、文件名含中文和空格、未保存修改等运行场景。传入 2.3 或更高版本 SDK 时，还会在临时工作区查找磁盘和未保存的符号、通过标准输入输出验证请求取消与后续查询、插入并运行三个片段。
 
 [变更记录](CHANGELOG.md) · [Apache-2.0](LICENSE) · [NOTICE](NOTICE)

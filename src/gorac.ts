@@ -87,7 +87,7 @@ export async function version(compiler: string) {
   return stdout.trim();
 }
 
-export type Action = 'run' | 'dev' | 'test' | 'coverage' | 'workCheck' | 'workTest';
+export type Action = 'run' | 'runFile' | 'dev' | 'test' | 'coverage' | 'workCheck' | 'workTest';
 
 // Stop at the containing VS Code folder. The compiler owns manifest parsing,
 // entry selection, workspace membership, and dependency resolution.
@@ -104,6 +104,13 @@ async function findRoot(file: string, folder: string | undefined, marker: string
 }
 
 export async function invocation(action: Action, active: string, folder: string | undefined, entry: string) {
+  if (action === 'runFile') {
+    // The context menu targets this exact file, even inside another project's tree.
+    if (!isAbsolute(active) || !active.endsWith('.gr') || !(await stat(active)).isFile()) {
+      throw new Error('Select a Gora source file (.gr) to run.');
+    }
+    return { cwd: dirname(active), args: ['run', active] };
+  }
   if (action === 'workCheck' || action === 'workTest') {
     const cwd = await findRoot(active, folder, 'gora.work');
     if (!cwd) throw new Error('Open a file under a gora.work workspace in this folder.');
