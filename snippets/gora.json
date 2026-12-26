@@ -49,5 +49,38 @@
       "}$0"
     ],
     "description": "Gora 2.6 · Choose an element type to read a JSON array field with std/json"
+  },
+  "Gora 2.7 · JSON field": {
+    "prefix": "grfield",
+    "body": [
+      "import json \"std/json\"",
+      "",
+      "${1:readField}(${2:row}): result[${3|int,string,float,bool|}, string] => json.get_${3}(${2}, \"${4:id}\")$0"
+    ],
+    "description": "Gora 2.7 · Choose a field type and read it from a decoded JSON object"
+  },
+  "Gora 2.7 · JSON record array": {
+    "prefix": "grrow",
+    "body": [
+      "import json \"std/json\"",
+      "",
+      "type ${1:Reading} { id: int, label: string, celsius: float, enabled: bool }",
+      "",
+      "${2:readRows}(${3:doc}): result[[${1}], string] => {",
+      "    if json.kind(${3}) != \"array\" {",
+      "        ret err(\"expected JSON array\")",
+      "    }",
+      "    let~ rows = []",
+      "    loop row in ${3} {",
+      "        let id = json.get_int(row, \"id\")?",
+      "        let label = json.get_string(row, \"label\")?",
+      "        let celsius = json.get_float(row, \"celsius\")?",
+      "        let enabled = json.get_bool(row, \"enabled\")?",
+      "        rows[] = ${1}(id, label, celsius, enabled)",
+      "    }",
+      "    ret ok(rows)",
+      "}$0"
+    ],
+    "description": "Gora 2.7 · Convert a decoded JSON array to a typed array of readings"
   }
 }

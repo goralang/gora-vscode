@@ -1,6 +1,6 @@
 # Gora for VS Code
 
-在 VS Code 中编辑、运行和测试 `.gr` 文件。右键可直接运行程序，也可[选择一个输入文件](#选择输入文件运行)。搭配 [Gora v2.6.0](https://github.com/goralang/Gora/releases/tag/v2.6.0)，可以在调用处[查看当前参数](#参数提示和数组片段)，在[测试视图](#在测试视图运行一个用例)单独运行函数并查看覆盖率。扩展使用本机的 `gorac`，不下载或捆绑编译器。
+在 VS Code 中编辑、运行和测试 `.gr` 文件。右键可直接运行，也可[选择或复用输入文件](#选择输入文件运行)。搭配 [Gora v2.7.0](https://github.com/goralang/Gora/releases/tag/v2.7.0)，可以[补全记录字段、查看类型并跳到声明](#记录字段和按行采样)，在[测试视图](#在测试视图运行一个用例)单独运行用例并查看覆盖率。扩展使用本机的 `gorac`，不下载或捆绑编译器。
 
 ## 安装
 
@@ -8,7 +8,7 @@
 2. 从 [GitHub Releases](https://github.com/goralang/gora-vscode/releases/latest) 下载 `.vsix` 和 `SHA256SUMS`。核对 SHA-256 后，在扩展视图的“…”菜单选择“从 VSIX 安装”。也可以在下载目录运行以下命令。
 
 ```sh
-code --install-extension ./gora-vscode-0.6.0.vsix
+code --install-extension ./gora-vscode-0.7.0.vsix
 ```
 
 3. 打开可信文件夹中的 `.gr` 文件。使用 SSH、WSL 或开发容器时，请在工作区所在环境安装扩展和 SDK。扩展不会在不受信任的工作区启动工具。
@@ -41,6 +41,7 @@ main() => {
 | --- | --- |
 | 运行 Gora 文件 / Run Gora File | `gorac run <文件>`，直接运行右键所选文件。命令面板中使用当前文件 |
 | 选择输入文件并运行 Gora… / Run Gora File with Input File… | 选择一个文件，执行 `gorac run <源码> -- <输入文件>` |
+| 使用上次的输入文件运行 Gora / Run Gora File with Last Input | 复用此源码上次选中的文件路径，读取已保存的内容 |
 | 运行 / Run | 编辑器右上角的按钮。依次选择 `gora.entry`、最近的项目入口或当前文件 |
 | 启动开发服务器 / Start Development Server | `gorac dev`，用 Ctrl+C 或终止任务停服 |
 | 运行文件中的测试 / Run Gora Tests in File | 在 `*_test.gr` 上右键，运行所选文件的全部测试 |
@@ -57,6 +58,10 @@ main() => {
 
 在已保存的 `.gr` 文件上单击右键，点击**选择输入文件并运行 Gora…**。也可以从命令面板对当前程序执行这条命令。文件选择器从源码所在目录打开。程序收到一个参数，`args()[0]` 是输入文件的绝对路径。文件名里的空格和 `&` 保留原样。输入文件的内容由程序自行读取。
 
+任务启动后，右键同一个 `.gr` 文件会多出**使用上次的输入文件运行 Gora**。修改输入文件并保存，再点这条命令即可重试。即使上一轮程序报告数据错误，仍然能复用路径。要换文件，再用一次“选择输入文件并运行 Gora…”。取消选择会保留原来的路径。
+
+扩展按源码的完整路径分别记住选择，重新加载窗口后需重选。文件路径仍会显示在 VS Code 任务和终端中。在 VS Code 中移动、改名或删除相关文件会清除这项记录。若在编辑器外删除输入文件，下一次复用会停止并提示重选。请先保存源码和输入文件。普通的“运行 Gora 文件”始终不带输入参数。
+
 例如，将 Gora 2.6 SDK 的 [`examples/telemetry`](https://github.com/goralang/Gora/tree/v2.6.0/examples/telemetry) 复制到可写目录。把下列内容保存到 `读数 A.json`，右键该目录中的 `main.gr`，选择这份 JSON 文件。
 
 ```json
@@ -65,13 +70,46 @@ main() => {
 
 任务终端显示 `{"celsius":[80.0],"ids":[3],"labels":["C"]}`。将 `ids` 的第二项换成字符串 `"2"`，保存并重跑，会看到 `ids: at index 1: expected JSON integer`。详见[批量采样](https://github.com/goralang/Gora/blob/v2.6.0/docs/EXAMPLES.md#批量采样)。
 
-两种右键运行都使用所选源码的目录，忽略 `gora.entry`。请先保存源码和输入文件。取消选择不会启动任务，下一次普通运行也不会带上之前的参数。传入一个文件路径的功能可用于 Gora 2.2 及更高版本的命令行程序。
+这三种右键运行都使用所选源码的目录，忽略 `gora.entry`。选择和复用输入文件适用于 Gora 2.2 及更高版本的命令行程序。
 
 VS Code 会在任务参数中[替换变量](https://code.visualstudio.com/docs/reference/variables-reference)。如果路径本身含有 `${workspaceFolder}` 等 `${…}` 写法，扩展会停止启动任务，防止选错文件。请改名或在终端中直接运行 `gorac`。
 
+## 记录字段和按行采样
+
+使用 Gora 2.7 或更高版本的[原生语言服务](https://github.com/goralang/Gora/blob/v2.7.0/docs/guides/lsp.md#记录字段)。将 SDK 中的 [`examples/readings`](https://github.com/goralang/Gora/tree/v2.7.0/examples/readings) 复制到可写目录。
+
+1. 右键 `main.gr`，点“选择输入文件并运行 Gora…”，选同目录的 `sample.json`。示例读取 4 行，返回编号为 12 和 13 的两条告警。把第二行的 `"id": 11` 改为 `"id": "11"`，保存后右键 `main.gr`，点“使用上次的输入文件运行 Gora”。应看到 `row 1: id: expected JSON integer`。行号从 0 开始。恢复文件后可用同一命令再次运行。
+2. 打开 `library.gr`，在 `above` 函数的 `row.enabled` 中把光标放在点后，按 Ctrl+Space 或执行“触发建议”。可以看到 `id`、`label`、`celsius` 和 `enabled`。悬停在 `row.celsius` 的字段上会显示 `Reading.celsius: float`。按 F12 跳到 `Reading` 中的声明。
+3. 在 `json.get_float(row, "celsius")` 的逗号后触发参数提示，检查当前参数 `key` 和返回类型 `result[float, string]`。右键 `library_test.gr` 运行 7 个测试。
+
+扩展为 `[Reading]`、`[rows.Reading]` 和 `result[[Reading], string]` 着色。字段建议由 SDK 提供，能识别已知类型的下标、循环变量、跨文件记录和未保存的修改。来源不明时不会猜测记录类型。CLI 模式只提供检查与格式化。
+
+在空白 `.gr` 文件中输入下列前缀，选中片段后按 Tab。两个片段都导入 `std/json`，输入值由调用方先用 `json.decode` 解码。已有同名导入时保留一份即可。
+
+| 前缀 | 展开结果 |
+| --- | --- |
+| `grrow` | 定义 `Reading` 和 `readRows(doc)`。首个占位符会联动修改类型声明、`result[[Reading], string]` 和构造调用 |
+| `grfield` | 定义 `readField(row)`。第三个占位符选择 `int`、`string`、`float` 或 `bool`，同步改变返回类型和 `json.get_*`。第四个占位符填写键名 |
+
+例如，在 `grrow` 后保留默认值，另起一行添加以下代码。保存后右键运行，应输出 `泵😀`。片段返回首个读取错误。需要行号、字段名和大小限制时，参考[完整采样库](https://github.com/goralang/Gora/blob/v2.7.0/examples/readings/library.gr)。
+
+```gora
+parse(raw: string): result[[Reading], string] => {
+    let doc = json.decode(raw)?
+    ret readRows(doc)
+}
+
+main() => {
+    parse("[{\"id\":1,\"label\":\"泵😀\",\"celsius\":81.5,\"enabled\":true}]") ? {
+        ok(rows) => { print(rows[0].label) }
+        err(reason) => { print(reason) }
+    }
+}
+```
+
 ## 参数提示和数组片段
 
-使用 Gora 2.6 的[原生语言服务](https://github.com/goralang/Gora/blob/v2.6.0/docs/guides/lsp.md#参数提示)。在调用处输入 `(` 或 `,`，或在命令面板执行“触发参数提示”（Trigger Parameter Hints）。例如，在采样库 `library.gr` 里将光标放到 `Batch(ids, names,` 的第二个逗号后，可看到第三个参数 `celsius: [float]`。在 `json.as_floats(` 后可看到返回类型 `result[[float], string]`。函数和记录构造支持未保存的修改。
+使用 Gora 2.6 或更高版本的[原生语言服务](https://github.com/goralang/Gora/blob/v2.6.0/docs/guides/lsp.md#参数提示)。在调用处输入 `(` 或 `,`，或在命令面板执行“触发参数提示”（Trigger Parameter Hints）。例如，在 `examples/telemetry/library.gr` 里将光标放到 `Batch(ids, names,` 的第二个逗号后，可看到第三个参数 `celsius: [float]`。在 `json.as_floats(` 后可看到返回类型 `result[[float], string]`。函数和记录构造支持未保存的修改。
 
 如果看不到提示，请检查语言状态和 `editor.parameterHints.enabled`。原地升级 SDK 后执行“Gora: 重启语言服务器”。2.5 及更早的原生服务和 CLI 模式不提供调用提示。外部服务的能力由服务器决定。
 
@@ -186,8 +224,8 @@ npm run package
 
 单元测试使用 TextMate 和 Oniguruma 验证实际着色。宿主测试覆盖无活动编辑器、其他文件处于活动状态、文件名含中文和空格、未保存修改等运行场景。传入 2.3 或更高版本 SDK 时，还会在临时工作区查找磁盘和未保存的符号、通过标准输入输出验证请求取消与后续查询、插入并运行三个片段。
 
-`test:sdk` 需要 2.5 或更高版本。Linux、macOS 和 Windows 的 CI 按固定 SHA-256 校验并解压对应的 2.6.0 便携包。除测试报告、超时、覆盖率和诊断外，还会在临时目录运行采样程序，核对输入路径、错误下标和 7 个调用位置的参数提示。扩展本身不进行这些下载。
+`test:sdk` 需要 2.5 或更高版本。Linux、macOS 和 Windows 的 CI 按固定 SHA-256 校验并解压对应的 2.7.0 便携包。除测试报告、超时、覆盖率和诊断外，还会在临时目录运行按列和按行采样，核对输入路径、错误下标、参数提示、字段补全、悬停和定义。扩展本身不进行这些下载。
 
-`test:editor` 使用 VS Code 的文件选择器测试取消、未保存输入和实际参数。2.5 起还会验证光标运行、覆盖率、取消和多文件夹工作区。2.6 起会打开 SDK 的采样示例，检查原生参数提示、未完成的嵌套调用，插入两个新片段并运行四种列类型。请使用包含 `examples/telemetry` 的完整 SDK。
+`test:editor` 使用 VS Code 的文件选择器测试取消、同名文件隔离、重新选择、改名、未保存输入和实际参数。2.5 起还会验证光标运行、覆盖率、取消和多文件夹工作区。2.6 起验证按列采样、参数提示和数组片段。2.7 起验证按行采样、跨文件未保存的记录字段、刚输入的点、记录数组和四种字段读取片段。请使用包含对应示例的完整 SDK。
 
 [变更记录](CHANGELOG.md) · [Apache-2.0](LICENSE) · [NOTICE](NOTICE)

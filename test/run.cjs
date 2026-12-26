@@ -15,6 +15,8 @@ assert(sdk && (+sdk[1] > 2 || (+sdk[1] === 2 && +sdk[2] >= 2)), version);
 if (+sdk[1] > 2 || +sdk[2] >= 3) modes.push('features');
 if (+sdk[1] > 2 || +sdk[2] >= 5) modes.push('testing', 'test-control', 'multi-root');
 if (+sdk[1] > 2 || +sdk[2] >= 6) modes.push('columns');
+if (+sdk[1] > 2 || +sdk[2] >= 7) modes.push('rows');
+for (const mode of process.argv.slice(2)) assert.ok(modes.includes(mode), 'Unsupported scenario: ' + mode);
 for (const mode of modes) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(mode)) continue;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gora-test-'));

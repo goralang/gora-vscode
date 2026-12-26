@@ -58,6 +58,22 @@ test('grammar matches route declarations without coloring identifiers as methods
   assert.doesNotMatch('TARGET "/a"', match);
 });
 
+test('repeat input menus are restricted to the exact local sources with a selection', () => {
+  const { commands, menus } = manifest.contributes;
+  const id = 'gora.runFileWithLastInput';
+  assert.equal(commands.find(c => c.command === id).enablement, 'isWorkspaceTrusted');
+  assert.match(chinese[id + '.title'], /上次的输入文件/);
+  for (const name of ['editor/context', 'editor/title/context', 'explorer/context', 'commandPalette']) {
+    const previous = menus[name].find(c => c.command === id);
+    const select = menus[name].find(c => c.command === 'gora.runFileWithInput');
+    assert.equal(previous.when, select.when + ' && resourcePath in gora.inputSources');
+    if (name !== 'commandPalette') {
+      assert.equal(previous.group, '1_run@3');
+      assert.equal(menus[name].find(c => c.command === 'gora.runTestFile').group, '1_run@4');
+    }
+  }
+});
+
 test('saved Gora tests activate Test Explorer and receive a separate trusted context action', () => {
   assert.ok(manifest.activationEvents.includes('workspaceContains:**/*_test.gr'));
   assert.ok(manifest.categories.includes('Testing'));

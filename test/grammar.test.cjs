@@ -66,7 +66,32 @@ test('Gora 2.4 array types are scoped to parameter and return annotations', () =
   assert.deepEqual(tokens(source, 'variable.parameter'), ['xs', 'names', 'other', 'xs']);
   assert.deepEqual(tokens(source, 'storage.type'), ['int', 'string', 'int', 'string', 'string']);
   assert.deepEqual(tokens(source, 'constant.numeric.integer'), ['1', '1', '3']);
-  assert.deepEqual(tokens('f(a: [Item], b: [[int]], c: [stringer]) => a', 'storage.type'), []);
+  assert.deepEqual(tokens('f(a: [1], b: [[int]], c: [int, int]) => a', 'storage.type'), []);
+});
+
+test('Gora 2.7 record arrays keep their qualified type in all four annotations', () => {
+  const source = [
+    'type Batch { sample: model.Row, rows: [model.Row], names: [Name] }',
+    'pub keep(xs: [ m . item ], other: [row]): [ m . item ] => xs',
+    'read(raw): result[[model.Row], string] => ok([])',
+    'print([Row], rows[Row], { names: [Name] }, "[Row]") // rows: [model.Row]'
+  ].join('\n');
+  assert.deepEqual(tokens(source, 'storage.type'), ['type', 'model.Row', 'model.Row', 'Name',
+    'm . item', 'row', 'm . item', 'result', 'model.Row', 'string']);
+  assert.deepEqual(tokens(source, 'variable.other.property'), ['sample', 'rows', 'names']);
+  assert.deepEqual(tokens(source, 'variable.parameter'), ['xs', 'other', 'raw']);
+  assert.deepEqual(tokens('f(a: [x.y.z], b: [[Row]], c: [Row(1)]) => b', 'storage.type'), []);
+});
+
+test('member names are distinct from qualified calls, types, slices, strings and comments', () => {
+  const source = [
+    'inspect(data: rows.Report): rows.Reading => data.alerts[0]',
+    'if row.enabled && row.celsius >= 80.0 { print(row . label) }',
+    'print(json.get_int(row, "row.id"), json.get_bool (row, "enabled"))',
+    'print(rows[0..end], rows[..start], 1.2) // row.id'
+  ].join('\n');
+  assert.deepEqual(tokens(source, 'variable.other.property'), ['alerts', 'enabled', 'celsius', 'label']);
+  assert.deepEqual(tokens(source, 'entity.name.function'), ['inspect', 'print', 'print', 'get_int', 'get_bool', 'print']);
 });
 
 test('Gora 2.6 array types stay in record and function annotations, including result success', () => {
@@ -130,6 +155,7 @@ test('Gora snippets have unique prefixes and a final tab stop', () => {
   const [contribution] = manifest.contributes.snippets;
   assert.equal(contribution.language, 'gora');
   const snippets = Object.values(require('../' + contribution.path));
-  assert.deepEqual(snippets.map(s => s.prefix).sort(), ['grbatch', 'grcolumn', 'grfn', 'grjson', 'grloop']);
+  assert.deepEqual(snippets.map(s => s.prefix).sort(),
+    ['grbatch', 'grcolumn', 'grfield', 'grfn', 'grjson', 'grloop', 'grrow']);
   for (const snippet of snippets) assert.ok(snippet.body.at(-1).endsWith('$0'));
 });

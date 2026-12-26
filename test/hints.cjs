@@ -1,9 +1,9 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
 const vscode = require('vscode');
 const { sample, calls } = require('./columns.cjs');
+const { insert } = require('./insert.cjs');
 const command = vscode.commands.executeCommand;
 
 async function hints(root, until) {
@@ -36,39 +36,15 @@ async function hints(root, until) {
   await command('workbench.action.revertAndCloseActiveEditor');
 }
 
-async function insert(root, name, after, expected, type) {
-  const file = path.join(root, (type || 'batch') + '.gr');
-  fs.writeFileSync(file, '\n' + after);
-  const editor = await vscode.window.showTextDocument(vscode.Uri.file(file));
-  editor.selection = new vscode.Selection(0, 0, 0, 0);
-  await command('editor.action.insertSnippet', { langId: 'gora', name: 'Gora 2.6 · ' + name });
-  if (type && type !== 'int') {
-    await command('jumpToNextSnippetPlaceholder');
-    await command('jumpToNextSnippetPlaceholder');
-    assert.equal(editor.document.getText(editor.selection), 'int');
-    await command('type', { text: type });
-  }
-  await command('leaveSnippet');
-  if (type) {
-    const text = editor.document.getText();
-    assert.ok(text.includes('result[[' + type + '], string]'), text);
-    assert.ok(text.includes('json.as_' + type + 's(values)'), text);
-  }
-  assert.ok(await editor.document.save());
-  const result = execFileSync(process.env.GORAC, ['run', file], { cwd: root, encoding: 'utf8', timeout: 20000 });
-  assert.equal(result.trim(), expected, name);
-  await command('workbench.action.closeActiveEditor');
-}
-
 exports.verify = async (root, until) => {
   await hints(root, until);
-  await insert(root, 'Typed batch record',
+  await insert(root, 'grbatch',
     'main() => { let batch = Batch([1], ["pump"], [81.5], [true]) print(batch.celsius[0]) }', '81.5');
   for (const [type, ids] of Object.entries({
     int: [1, 2], string: ['A', '泵😀'], float: [1, 0.5], bool: [true, false]
   })) {
     const raw = JSON.stringify(JSON.stringify({ ids }));
-    await insert(root, 'JSON column', `main() => {
+    await insert(root, 'grcolumn', `main() => {
     readColumn(${raw}) ? {
         ok(values) => { print(len(values)) }
         err(reason) => { print(reason) }
