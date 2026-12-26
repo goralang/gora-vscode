@@ -1,8 +1,9 @@
 {
-  "description": "用 gorac 编辑、运行和检查 Gora 代码，在测试视图中运行单个测试并查看覆盖率。",
+  "description": "用 gorac 编辑、检查和运行 Gora 代码，查看调用参数，选择输入文件，在测试视图中运行用例并查看覆盖率。",
   "gora.check.title": "检查",
   "gora.run.title": "运行",
   "gora.runFile.title": "运行 Gora 文件",
+  "gora.runFileWithInput.title": "选择输入文件并运行 Gora…",
   "gora.dev.title": "启动开发服务器",
   "gora.test.title": "测试项目",
   "gora.coverage.title": "测试项目并统计覆盖率",

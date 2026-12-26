@@ -2,7 +2,7 @@
   "name": "gora-vscode",
   "displayName": "Gora",
   "description": "%description%",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "goralang",
   "license": "Apache-2.0",
   "repository": {
@@ -98,6 +98,12 @@
         "enablement": "isWorkspaceTrusted"
       },
       {
+        "command": "gora.runFileWithInput",
+        "title": "%gora.runFileWithInput.title%",
+        "category": "Gora",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "gora.dev",
         "title": "%gora.dev.title%",
         "category": "Gora",
@@ -161,6 +167,10 @@
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora"
         },
         {
+          "command": "gora.runFileWithInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora"
+        },
+        {
           "command": "gora.dev",
           "when": "editorLangId == gora && resourceScheme == file"
         },
@@ -207,9 +217,14 @@
           "group": "1_run@1"
         },
         {
+          "command": "gora.runFileWithInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora",
+          "group": "1_run@2"
+        },
+        {
           "command": "gora.runTestFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourceFilename =~ /_test\\.gr$/",
-          "group": "1_run@2"
+          "group": "1_run@3"
         }
       ],
       "editor/title/context": [
@@ -219,9 +234,14 @@
           "group": "1_run@1"
         },
         {
+          "command": "gora.runFileWithInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr",
+          "group": "1_run@2"
+        },
+        {
           "command": "gora.runTestFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && resourceFilename =~ /_test\\.gr$/",
-          "group": "1_run@2"
+          "group": "1_run@3"
         }
       ],
       "explorer/context": [
@@ -231,9 +251,14 @@
           "group": "1_run@1"
         },
         {
+          "command": "gora.runFileWithInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && !explorerResourceIsFolder && !listMultiSelection",
+          "group": "1_run@2"
+        },
+        {
           "command": "gora.runTestFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && !explorerResourceIsFolder && !listMultiSelection && resourceFilename =~ /_test\\.gr$/",
-          "group": "1_run@2"
+          "group": "1_run@3"
         }
       ]
     },

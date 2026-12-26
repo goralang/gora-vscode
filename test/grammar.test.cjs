@@ -66,7 +66,57 @@ test('Gora 2.4 array types are scoped to parameter and return annotations', () =
   assert.deepEqual(tokens(source, 'variable.parameter'), ['xs', 'names', 'other', 'xs']);
   assert.deepEqual(tokens(source, 'storage.type'), ['int', 'string', 'int', 'string', 'string']);
   assert.deepEqual(tokens(source, 'constant.numeric.integer'), ['1', '1', '3']);
-  assert.deepEqual(tokens('f(a: [float], b: [[int]], c: [stringer]) => a', 'storage.type'), []);
+  assert.deepEqual(tokens('f(a: [Item], b: [[int]], c: [stringer]) => a', 'storage.type'), []);
+});
+
+test('Gora 2.6 array types stay in record and function annotations, including result success', () => {
+  const source = [
+    'pub type Batch { ids: [int], labels: [string], celsius: [ float ], enabled:[bool] }',
+    'type Response {',
+    '    payload: m.Batch, // } hidden: [bool]',
+    '    valid: [bool], note',
+    '}',
+    'read(xs: [float], flags: [ bool ]): result[[float], lib.Error] => ok(xs)',
+    'keep(xs: [bool]): [bool] => xs',
+    'print(Batch { ids: [int], enabled: [bool] }, "[float]") // flag: [bool]',
+    'print({values:[float]}, result[[int], string], xs[bool])'
+  ].join('\n');
+  assert.deepEqual(tokens(source, 'entity.name.type'), ['Batch', 'Response']);
+  assert.deepEqual(tokens(source, 'variable.other.property'),
+    ['ids', 'labels', 'celsius', 'enabled', 'payload', 'valid', 'note']);
+  assert.deepEqual(tokens(source, 'variable.parameter'), ['xs', 'flags', 'xs']);
+  assert.deepEqual(tokens(source, 'storage.type'), [
+    'type', 'int', 'string', 'float', 'bool', 'type', 'm.Batch', 'bool',
+    'float', 'bool', 'result', 'float', 'lib.Error', 'bool', 'bool'
+  ]);
+});
+
+test('multiline typed parameters stop at calls, comments and new declarations', () => {
+  const source = [
+    'pub read(',
+    '    xs: [float], // ignore flags: [string])',
+    '    flags: [bool]',
+    '): result[[float], string] => ok(xs)',
+    'print(',
+    '    { xs: [float], flags: [bool] },',
+    '    "[float]", 4.5',
+    ')',
+    'take(names: [string],',
+    '     ids: [int]) => names[ids[0]]',
+    'broken(',
+    'main() => { print("ok") }'
+  ].join('\n');
+  assert.deepEqual(tokens(source, 'variable.parameter'), ['xs', 'flags', 'names', 'ids']);
+  assert.deepEqual(tokens(source, 'storage.type'), ['float', 'bool', 'result', 'float', 'string', 'string', 'int']);
+  assert.deepEqual(tokens(source, 'constant.numeric.float'), ['4.5']);
+  assert.ok(tokens(source, 'entity.name.function').includes('main'));
+});
+
+test('an incomplete record ends before the next declaration', () => {
+  const source = 'type Batch { xs: [float],\nread(xs: [int]): result[[int], string] => ok(xs)';
+  assert.deepEqual(tokens(source, 'entity.name.function'), ['read', 'ok']);
+  assert.deepEqual(tokens(source, 'variable.parameter'), ['xs']);
+  assert.deepEqual(tokens(source, 'storage.type'), ['type', 'float', 'int', 'result', 'int', 'string']);
 });
 
 test('an unfinished call does not swallow the next line', () => {
@@ -80,6 +130,6 @@ test('Gora snippets have unique prefixes and a final tab stop', () => {
   const [contribution] = manifest.contributes.snippets;
   assert.equal(contribution.language, 'gora');
   const snippets = Object.values(require('../' + contribution.path));
-  assert.deepEqual(snippets.map(s => s.prefix).sort(), ['grfn', 'grjson', 'grloop']);
+  assert.deepEqual(snippets.map(s => s.prefix).sort(), ['grbatch', 'grcolumn', 'grfn', 'grjson', 'grloop']);
   for (const snippet of snippets) assert.ok(snippet.body.at(-1).endsWith('$0'));
 });

@@ -70,6 +70,25 @@ test('Run Gora File passes exactly the selected source and uses its own director
   }
 });
 
+test('Run with Input passes one absolute path after -- and never changes the normal run', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'Gora 示例 '));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const cwd = path.join(root, '工作区');
+  const file = path.join(cwd, 'load & inspect.gr');
+  const input = path.join(root, '--测试 $x & (1).json');
+  await mkdir(cwd);
+  await writeFile(file, 'main()=>{}');
+  await writeFile(path.join(cwd, 'gora.toml'), '');
+  await writeFile(input, '[]');
+  const run = (source, data) => invocation('runFileWithInput', source, cwd, 'ignored.gr', data);
+  assert.deepEqual(await run(file, input), { cwd, args: ['run', file, '--', input] });
+  assert.deepEqual(await invocation('runFile', file, cwd, '', input), { cwd, args: ['run', file] });
+  for (const invalid of [undefined, '', '.', 'missing.txt', root, path.join(root, 'missing.txt')]) {
+    await assert.rejects(run(file, invalid));
+  }
+  await assert.rejects(run(input, file));
+});
+
 test('tasks choose the nearest manifest, keep explicit entries and stop at the folder boundary', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'Gora 示例 '));
   t.after(() => rm(root, {recursive: true, force: true}));

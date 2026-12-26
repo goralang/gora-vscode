@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { basename, isAbsolute } from 'node:path';
+import { basename, dirname, isAbsolute, relative } from 'node:path';
 import type { LanguageClient } from 'vscode-languageclient/node';
 import * as gorac from './gorac';
 import { dirty, TestExplorer } from './testing';
@@ -51,26 +51,61 @@ function savedEntry(doc: vscode.TextDocument) {
   return file;
 }
 
+function checkSaved(cwd: string, uri: vscode.Uri, input?: vscode.Uri) {
+  const zh = vscode.env.language.startsWith('zh');
+  if (dirty(cwd) || vscode.workspace.textDocuments.some(d => d.fileName === uri.fsPath && d.isDirty)) {
+    throw new Error(zh ? '请先保存修改过的 Gora 文件。' : 'Save the modified Gora files before running a task.');
+  }
+  if (input && vscode.workspace.textDocuments.some(d =>
+    d.isDirty && d.uri.scheme === 'file' && !relative(d.fileName, input.fsPath))) {
+    throw new Error(zh ? '请先保存输入文件。' : 'Save the input file before running.');
+  }
+}
+
+async function pickInput(source: vscode.Uri) {
+  checkSaved(dirname(source.fsPath), source);
+  const zh = vscode.env.language.startsWith('zh');
+  const name = basename(source.fsPath);
+  const choice = await vscode.window.showOpenDialog({
+    title: zh ? `选择传给 ${name} 的输入文件` : `Choose the input file for ${name}`,
+    openLabel: zh ? '运行' : 'Run',
+    defaultUri: vscode.Uri.joinPath(source, '..'),
+    canSelectFiles: true, canSelectFolders: false, canSelectMany: false
+  });
+  if (!choice?.length) return;
+  if (choice[0].scheme !== 'file') throw new Error(zh ? '请选择本地输入文件。' : 'Select a local input file.');
+  return choice[0];
+}
+
 async function task(command: gorac.Action, resource?: vscode.Uri) {
   // Explorer and tab menus can target a file other than the active editor.
   const uri = resource ?? active().uri;
   if (uri.scheme !== 'file') throw new Error('Select a local Gora file to run.');
   const folder = vscode.workspace.getWorkspaceFolder(uri);
+  const input = command === 'runFileWithInput' ? await pickInput(uri) : undefined;
+  if (command === 'runFileWithInput' && !input) return;
   const { cwd, args } = await gorac.invocation(command, uri.fsPath, folder?.uri.fsPath,
-    config(uri).get('entry', ''));
-  if (dirty(cwd) || vscode.workspace.textDocuments.some(d => d.fileName === uri.fsPath && d.isDirty)) {
-    throw new Error('Save the modified Gora files before running a task.');
-  }
+    config(uri).get('entry', ''), input?.fsPath);
+  // The picker may stay open while either the source or the input changes.
+  checkSaved(cwd, uri, input);
   if (command === 'runTestFile' && folder && explorer && discoverable(folder.uri.fsPath, uri.fsPath)) {
     return explorer.runFile(uri);
   }
-  // Pass arguments individually, even for entries containing spaces or shell characters.
-  const execution = new vscode.ProcessExecution(compiler(), args, { cwd });
-  const single = command === 'runFile' || command === 'runTestFile';
+  // VS Code substitutes task variables even in ProcessExecution. A path picked
+  // from disk must never become a different filename or a command variable.
+  const executable = compiler();
+  if ([executable, cwd, ...args].some(value => /\$\{[^}]*\}/.test(value))) {
+    throw new Error(vscode.env.language.startsWith('zh')
+      ? 'VS Code 会替换任务路径中的 ${…}。请重命名文件或目录，或直接在终端运行 gorac。'
+      : 'VS Code expands ${…} in task paths. Rename the file or folder, or run gorac in a terminal.');
+  }
+  const execution = new vscode.ProcessExecution(executable, args, { cwd });
+  const single = command === 'runFile' || command === 'runFileWithInput' || command === 'runTestFile';
   const definition = { type: 'gora', command, cwd };
+  const label = single ? args[0] + ' ' + basename(uri.fsPath) : command;
   const task = new vscode.Task(
-    single ? { ...definition, file: uri.fsPath } : definition,
-    folder ?? vscode.TaskScope.Global, single ? args[0] + ' ' + basename(uri.fsPath) : command,
+    single ? { ...definition, file: uri.fsPath, ...(input && { input: input.fsPath }) } : definition,
+    folder ?? vscode.TaskScope.Global, input ? `${label} -- ${basename(input.fsPath)}` : label,
     'Gora', execution
   );
   if (command === 'runTestFile' || command === 'test' || command === 'coverage' || command === 'workTest') task.group = vscode.TaskGroup.Test;
@@ -236,6 +271,7 @@ export async function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(status,
     vscode.commands.registerCommand('gora.restartLanguageServer', restart),
     vscode.commands.registerCommand('gora.runFile', (uri?: vscode.Uri) => task('runFile', uri).catch(report)),
+    vscode.commands.registerCommand('gora.runFileWithInput', (uri?: vscode.Uri) => task('runFileWithInput', uri).catch(report)),
     vscode.commands.registerCommand('gora.runTestFile', (uri?: vscode.Uri) => task('runTestFile', uri).catch(report)),
     vscode.commands.registerCommand('gora.refreshTests', async () => {
       await queue;

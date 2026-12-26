@@ -25,10 +25,16 @@ test('command and setting labels resolve in both shipped locales', () => {
 test('Run Gora File is available from trusted source menus without an active editor in Explorer', () => {
   const { commands, menus } = manifest.contributes;
   const id = 'gora.runFile';
+  const withInput = 'gora.runFileWithInput';
   assert.equal(commands.find(c => c.command === id).enablement, 'isWorkspaceTrusted');
+  assert.equal(commands.find(c => c.command === withInput).enablement, 'isWorkspaceTrusted');
   assert.equal(chinese['gora.runFile.title'], '运行 Gora 文件');
+  assert.match(chinese[withInput + '.title'], /输入文件/);
   for (const name of ['editor/context', 'editor/title/context', 'explorer/context', 'commandPalette']) {
     const menu = menus[name].find(item => item.command === id);
+    const input = menus[name].find(item => item.command === withInput);
+    assert.equal(input.when, menu.when);
+    if (name !== 'commandPalette') assert.equal(input.group, '1_run@2');
     const clauses = menu.when.split(' && ');
     for (const clause of ['isWorkspaceTrusted', 'resourceScheme == file', 'resourceExtname == .gr']) {
       assert.ok(clauses.includes(clause), name);

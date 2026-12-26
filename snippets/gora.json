@@ -29,5 +29,25 @@
       "}$0"
     ],
     "description": "Gora 2.3 · Decode a JSON integer field with std/json at file scope"
+  },
+  "Gora 2.6 · Typed batch record": {
+    "prefix": "grbatch",
+    "body": [
+      "type ${1:Batch} { ${2:ids}: [int], ${3:labels}: [string], ${4:celsius}: [float], ${5:enabled}: [bool] }$0"
+    ],
+    "description": "Gora 2.6 · Declare a record with four typed array fields"
+  },
+  "Gora 2.6 · JSON column": {
+    "prefix": "grcolumn",
+    "body": [
+      "import json \"std/json\"",
+      "",
+      "${1:readColumn}(${2:raw}: string): result[[${3|int,string,float,bool|}], string] => {",
+      "    let doc = json.decode(${2})?",
+      "    let values = json.get(doc, \"${4:ids}\")?",
+      "    ret json.as_${3}s(values)",
+      "}$0"
+    ],
+    "description": "Gora 2.6 · Choose an element type to read a JSON array field with std/json"
   }
 }

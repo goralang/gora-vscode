@@ -43,7 +43,7 @@ jobs:
               Add-Content -Path $env:GITHUB_ENV -Value $line -Encoding utf8
             }
           }
-      - name: Verify the adapter with the native Gora 2.5 SDK
+      - name: Verify the adapter with the native Gora 2.6 SDK
         run: node test/ci-sdk.cjs
       - if: runner.os == 'Linux'
         run: npm run package

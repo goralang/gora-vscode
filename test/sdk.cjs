@@ -76,6 +76,8 @@ test_after() => true
   assert.equal((await check(exe, entry, true, false, timeout, true)).code, 'W001');
   assert.equal(await check(exe, entry, false, false, timeout, true), undefined);
   console.log('Verified test discovery, selection, failures, timeouts, coverage and diagnostics with the Gora SDK');
+  const [, major, minor] = /^gorac v(\d+)\.(\d+)\./.exec(banner);
+  if (+major > 2 || +minor >= 6) await require('./columns.cjs').verify(exe, root);
 }
 
 (async () => {

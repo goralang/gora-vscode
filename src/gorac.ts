@@ -104,7 +104,8 @@ export async function version(compiler: string) {
   return stdout.trim();
 }
 
-export type Action = 'run' | 'runFile' | 'runTestFile' | 'dev' | 'test' | 'coverage' | 'workCheck' | 'workTest';
+export type Action = 'run' | 'runFile' | 'runFileWithInput' | 'runTestFile' |
+  'dev' | 'test' | 'coverage' | 'workCheck' | 'workTest';
 
 // Stop at the containing VS Code folder. The compiler owns manifest parsing,
 // entry selection, workspace membership, and dependency resolution.
@@ -124,7 +125,8 @@ export async function testDirectory(file: string, folder?: string) {
   return await findRoot(file, folder, 'gora.toml') ?? dirname(file);
 }
 
-export async function invocation(action: Action, active: string, folder: string | undefined, entry: string) {
+export async function invocation(action: Action, active: string, folder: string | undefined, entry: string,
+  input?: string) {
   if (action === 'runTestFile') {
     if (!isAbsolute(active) || !active.endsWith('_test.gr') || !(await stat(active)).isFile()) {
       throw new Error('Select a Gora test file (*_test.gr).');
@@ -132,12 +134,19 @@ export async function invocation(action: Action, active: string, folder: string 
     const cwd = await testDirectory(active, folder);
     return { cwd, args: ['test', active] };
   }
-  if (action === 'runFile') {
+  if (action === 'runFile' || action === 'runFileWithInput') {
     // The context menu targets this exact file, even inside another project's tree.
     if (!isAbsolute(active) || !active.endsWith('.gr') || !(await stat(active)).isFile()) {
       throw new Error('Select a Gora source file (.gr) to run.');
     }
-    return { cwd: dirname(active), args: ['run', active] };
+    const args = ['run', active];
+    if (action === 'runFileWithInput') {
+      if (!input || !isAbsolute(input) || !(await stat(input)).isFile()) {
+        throw new Error('Select one local input file.');
+      }
+      args.push('--', input);
+    }
+    return { cwd: dirname(active), args };
   }
   if (action === 'workCheck' || action === 'workTest') {
     const cwd = await findRoot(active, folder, 'gora.work');

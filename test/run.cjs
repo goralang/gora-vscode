@@ -8,12 +8,13 @@ const assert = require('node:assert/strict');
 const root = process.env.GORA_EXTENSION_PATH || path.resolve(__dirname, '..');
 const { GORAC, VSCODE_EXECUTABLE } = process.env;
 assert(GORAC && path.isAbsolute(GORAC), 'Set GORAC to the absolute path of gorac 2.2+');
-const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback', 'run-file', 'test-file'];
+const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback', 'run-file', 'input-file', 'test-file'];
 const version = execFileSync(GORAC, ['version'], { encoding: 'utf8' });
 const sdk = /^gorac v(\d+)\.(\d+)\./.exec(version);
 assert(sdk && (+sdk[1] > 2 || (+sdk[1] === 2 && +sdk[2] >= 2)), version);
 if (+sdk[1] > 2 || +sdk[2] >= 3) modes.push('features');
 if (+sdk[1] > 2 || +sdk[2] >= 5) modes.push('testing', 'test-control', 'multi-root');
+if (+sdk[1] > 2 || +sdk[2] >= 6) modes.push('columns');
 for (const mode of modes) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(mode)) continue;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gora-test-'));
@@ -43,6 +44,7 @@ for (const mode of modes) {
       'gora.compilerPath': GORAC,
       ...(mode === 'cli' ? { 'gora.languageServer': 'cli', 'gora.entry': 'main.gr' } : {}),
       ...(mode === 'run-file' ? { 'gora.entry': 'main.gr' } : {}),
+      ...(mode === 'input-file' ? { 'gora.entry': 'main.gr', 'files.simpleDialog.enable': true } : {}),
       'gora.warnTypes': true, 'testing.saveBeforeTest': false,
       ...(mode === 'fallback' ? {
         'gora.serverPath': path.join(dir, 'not-installed')

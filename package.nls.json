@@ -1,8 +1,9 @@
 {
-  "description": "Gora language support with gorac diagnostics, navigation, formatting, Test Explorer and coverage.",
+  "description": "Gora support with gorac diagnostics, signature help, run actions, Test Explorer and coverage.",
   "gora.check.title": "Check",
   "gora.run.title": "Run",
   "gora.runFile.title": "Run Gora File",
+  "gora.runFileWithInput.title": "Run Gora File with Input File…",
   "gora.dev.title": "Start Development Server",
   "gora.test.title": "Test Project",
   "gora.coverage.title": "Test Project with Coverage",

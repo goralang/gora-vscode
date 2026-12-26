@@ -1,7 +1,7 @@
 {
   "scopeName": "source.gora",
   "patterns": [
-    { "name": "comment.line.double-slash.gora", "match": "//.*$" },
+    { "include": "#comment" },
     {
       "name": "string.quoted.double.gora",
       "begin": "\"", "end": "\"|$",
@@ -12,14 +12,30 @@
       "captures": { "1": { "name": "keyword.control.loop.gora" } }
     },
     {
+      "name": "meta.record.declaration.gora",
+      "begin": "^\\s*(?:(pub)\\s+)?(type)\\s+([a-zA-Z_][a-zA-Z_0-9]*)\\s*\\{",
+      "beginCaptures": {
+        "1": { "name": "storage.modifier.gora" },
+        "2": { "name": "storage.type.gora" },
+        "3": { "name": "entity.name.type.gora" }
+      },
+      "end": "\\}|(?=^\\s*(?:pub\\s+|type\\s+\\w|import\\s+\\w|app\\s+\\d|[a-zA-Z_][a-zA-Z_0-9]*\\s*\\())",
+      "patterns": [
+        { "include": "#comment" },
+        { "include": "#annotation" },
+        { "name": "variable.other.property.gora", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?=\\s*(?:[:,}]|//|$))" }
+      ]
+    },
+    {
       "name": "meta.function.parameters.gora",
-      "begin": "^\\s*(?:(pub)\\s+)?([a-zA-Z_][a-zA-Z_0-9]*)\\s*\\((?=[^()\"/]*\\)\\s*(?::|=>))",
+      "begin": "^\\s*(?:(pub)\\s+)?([a-zA-Z_][a-zA-Z_0-9]*)\\s*\\((?=[^()\"/]*\\)\\s*(?::|=>)|\\s*(?:$|//|[a-zA-Z_][a-zA-Z_0-9]*\\s*:))",
       "beginCaptures": {
         "1": { "name": "storage.modifier.gora" },
         "2": { "name": "entity.name.function.gora" }
       },
-      "end": "\\)",
+      "end": "\\)|^(?!\\s*(?:$|//|\\)|[a-zA-Z_][a-zA-Z_0-9]*\\s*:))",
       "patterns": [
+        { "include": "#comment" },
         { "name": "variable.parameter.gora", "match": "[a-zA-Z_][a-zA-Z_0-9]*(?=\\s*(?:[:,)]|$))" },
         { "include": "#annotation" }
       ]
@@ -36,8 +52,9 @@
     { "name": "entity.name.function.gora", "match": "\\b[a-zA-Z_][a-zA-Z_0-9]*(?=\\s*\\()" }
   ],
   "repository": {
+    "comment": { "name": "comment.line.double-slash.gora", "match": "//.*$" },
     "annotation": {
-      "match": ":\\s*(?:([a-zA-Z_][a-zA-Z_0-9]*(?:\\.[a-zA-Z_][a-zA-Z_0-9]*)?)|\\[\\s*(int|string)\\s*\\])",
+      "match": ":\\s*(?:([a-zA-Z_][a-zA-Z_0-9]*(?:\\.[a-zA-Z_][a-zA-Z_0-9]*)?)|\\[\\s*(int|string|float|bool)\\s*\\])",
       "captures": {
         "1": { "name": "storage.type.gora" },
         "2": { "name": "storage.type.gora" }

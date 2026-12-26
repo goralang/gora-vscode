@@ -1,6 +1,6 @@
 # Gora for VS Code
 
-在 VS Code 中编辑、运行和测试 `.gr` 文件。在资源管理器、编辑器或文件标签页中右键选择“运行 Gora 文件”，即可在任务终端查看输出。扩展把语言分析和项目操作交给本机的 `gorac`，不下载或捆绑编译器。搭配 [Gora v2.5.0](https://github.com/goralang/Gora/releases/tag/v2.5.0)，还可在[测试视图](#在测试视图运行一个用例)单独运行函数、查看耗时和覆盖率。
+在 VS Code 中编辑、运行和测试 `.gr` 文件。右键可直接运行程序，也可[选择一个输入文件](#选择输入文件运行)。搭配 [Gora v2.6.0](https://github.com/goralang/Gora/releases/tag/v2.6.0)，可以在调用处[查看当前参数](#参数提示和数组片段)，在[测试视图](#在测试视图运行一个用例)单独运行函数并查看覆盖率。扩展使用本机的 `gorac`，不下载或捆绑编译器。
 
 ## 安装
 
@@ -8,7 +8,7 @@
 2. 从 [GitHub Releases](https://github.com/goralang/gora-vscode/releases/latest) 下载 `.vsix` 和 `SHA256SUMS`。核对 SHA-256 后，在扩展视图的“…”菜单选择“从 VSIX 安装”。也可以在下载目录运行以下命令。
 
 ```sh
-code --install-extension ./gora-vscode-0.5.0.vsix
+code --install-extension ./gora-vscode-0.6.0.vsix
 ```
 
 3. 打开可信文件夹中的 `.gr` 文件。使用 SSH、WSL 或开发容器时，请在工作区所在环境安装扩展和 SDK。扩展不会在不受信任的工作区启动工具。
@@ -40,6 +40,7 @@ main() => {
 | 操作 | 交给工具链的工作 |
 | --- | --- |
 | 运行 Gora 文件 / Run Gora File | `gorac run <文件>`，直接运行右键所选文件。命令面板中使用当前文件 |
+| 选择输入文件并运行 Gora… / Run Gora File with Input File… | 选择一个文件，执行 `gorac run <源码> -- <输入文件>` |
 | 运行 / Run | 编辑器右上角的按钮。依次选择 `gora.entry`、最近的项目入口或当前文件 |
 | 启动开发服务器 / Start Development Server | `gorac dev`，用 Ctrl+C 或终止任务停服 |
 | 运行文件中的测试 / Run Gora Tests in File | 在 `*_test.gr` 上右键，运行所选文件的全部测试 |
@@ -51,6 +52,37 @@ main() => {
 | 重启语言服务器 / Restart Language Server | 重新读取设置和 SDK 版本，恢复语言服务 |
 | 检查 / Check | 仅 CLI 模式可用，执行 `gorac check` 并在问题面板显示源码位置和附注 |
 | 格式化文档 / Format Document | 使用语言服务，或由 CLI 对临时副本执行 `gorac fmt`，保留撤销记录 |
+
+## 选择输入文件运行
+
+在已保存的 `.gr` 文件上单击右键，点击**选择输入文件并运行 Gora…**。也可以从命令面板对当前程序执行这条命令。文件选择器从源码所在目录打开。程序收到一个参数，`args()[0]` 是输入文件的绝对路径。文件名里的空格和 `&` 保留原样。输入文件的内容由程序自行读取。
+
+例如，将 Gora 2.6 SDK 的 [`examples/telemetry`](https://github.com/goralang/Gora/tree/v2.6.0/examples/telemetry) 复制到可写目录。把下列内容保存到 `读数 A.json`，右键该目录中的 `main.gr`，选择这份 JSON 文件。
+
+```json
+{"ids":[1,2,3],"labels":["A","B","C"],"celsius":[79.5,95,80],"enabled":[true,false,true]}
+```
+
+任务终端显示 `{"celsius":[80.0],"ids":[3],"labels":["C"]}`。将 `ids` 的第二项换成字符串 `"2"`，保存并重跑，会看到 `ids: at index 1: expected JSON integer`。详见[批量采样](https://github.com/goralang/Gora/blob/v2.6.0/docs/EXAMPLES.md#批量采样)。
+
+两种右键运行都使用所选源码的目录，忽略 `gora.entry`。请先保存源码和输入文件。取消选择不会启动任务，下一次普通运行也不会带上之前的参数。传入一个文件路径的功能可用于 Gora 2.2 及更高版本的命令行程序。
+
+VS Code 会在任务参数中[替换变量](https://code.visualstudio.com/docs/reference/variables-reference)。如果路径本身含有 `${workspaceFolder}` 等 `${…}` 写法，扩展会停止启动任务，防止选错文件。请改名或在终端中直接运行 `gorac`。
+
+## 参数提示和数组片段
+
+使用 Gora 2.6 的[原生语言服务](https://github.com/goralang/Gora/blob/v2.6.0/docs/guides/lsp.md#参数提示)。在调用处输入 `(` 或 `,`，或在命令面板执行“触发参数提示”（Trigger Parameter Hints）。例如，在采样库 `library.gr` 里将光标放到 `Batch(ids, names,` 的第二个逗号后，可看到第三个参数 `celsius: [float]`。在 `json.as_floats(` 后可看到返回类型 `result[[float], string]`。函数和记录构造支持未保存的修改。
+
+如果看不到提示，请检查语言状态和 `editor.parameterHints.enabled`。原地升级 SDK 后执行“Gora: 重启语言服务器”。2.5 及更早的原生服务和 CLI 模式不提供调用提示。外部服务的能力由服务器决定。
+
+在 `.gr` 文件顶层插入下列片段，按 Tab 切换占位符。片段可在任何版本的编辑器语言服务下插入，编译这些声明需要 Gora 2.6 或更高版本。
+
+| 前缀 | 展开结果 |
+| --- | --- |
+| `grbatch` | 声明带 `[int]`、`[string]`、`[float]` 和 `[bool]` 四列的 `Batch` 记录 |
+| `grcolumn` | 导入 `std/json` 并定义读取一列数据的 `readColumn`。第三个占位符选择元素类型，例如选 `float` 会同时生成 `result[[float], string]` 和 `json.as_floats` |
+
+`grcolumn` 默认读取对象的 `ids` 字段。如果文件已有 `json` 导入，请保留一份导入并放在文件开头。
 
 ## 在测试视图运行一个用例
 
@@ -154,6 +186,8 @@ npm run package
 
 单元测试使用 TextMate 和 Oniguruma 验证实际着色。宿主测试覆盖无活动编辑器、其他文件处于活动状态、文件名含中文和空格、未保存修改等运行场景。传入 2.3 或更高版本 SDK 时，还会在临时工作区查找磁盘和未保存的符号、通过标准输入输出验证请求取消与后续查询、插入并运行三个片段。
 
-`test:sdk` 需要 2.5 或更高版本。三平台 CI 按固定 SHA-256 校验并解压对应的 2.5.0 便携包，在临时目录验证 SDK 报告、错误分流、超时、覆盖率和诊断。扩展本身不进行这些下载。搭配 2.5 运行 `test:editor` 时，宿主测试还会通过真实的光标运行、覆盖率、取消和多文件夹命令验证选择与保存后的自动刷新。
+`test:sdk` 需要 2.5 或更高版本。Linux、macOS 和 Windows 的 CI 按固定 SHA-256 校验并解压对应的 2.6.0 便携包。除测试报告、超时、覆盖率和诊断外，还会在临时目录运行采样程序，核对输入路径、错误下标和 7 个调用位置的参数提示。扩展本身不进行这些下载。
+
+`test:editor` 使用 VS Code 的文件选择器测试取消、未保存输入和实际参数。2.5 起还会验证光标运行、覆盖率、取消和多文件夹工作区。2.6 起会打开 SDK 的采样示例，检查原生参数提示、未完成的嵌套调用，插入两个新片段并运行四种列类型。请使用包含 `examples/telemetry` 的完整 SDK。
 
 [变更记录](CHANGELOG.md) · [Apache-2.0](LICENSE) · [NOTICE](NOTICE)
