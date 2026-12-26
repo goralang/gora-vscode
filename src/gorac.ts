@@ -3,6 +3,7 @@ import { mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
+import { checkReport } from './reports';
 
 const execute = promisify(execFile);
 const timeout = 30_000;
@@ -42,20 +43,33 @@ export function columns(text: string, column: number) {
   return [start, start];
 }
 
-export async function check(compiler: string, entry: string, warn: boolean, zh: boolean, signal: AbortSignal) {
+type Issue = NonNullable<ReturnType<typeof diagnostic>> & { utf16?: number[] };
+
+export async function check(compiler: string, entry: string, warn: boolean, zh: boolean,
+  signal: AbortSignal, json = false): Promise<Issue | undefined> {
   const args = [zh ? '--lang=zh' : '--lang=en', 'check'];
   if (warn) args.push('--warn-types');
+  if (json) args.push('--json');
   args.push(entry);
-  let output: string;
+  let streams: { stdout: string; stderr: string };
+  let exit = 0;
   try {
-    const { stderr } = await execute(compiler, args, { signal, timeout, windowsHide: true });
-    if (!stderr) return;
-    output = stderr;
+    streams = await execute(compiler, args, { signal, timeout, windowsHide: true, maxBuffer: 17 * 1024 * 1024 });
   } catch (error) {
-    const failure = error as { code?: number; stderr?: string };
-    if (failure.code !== 1 || !failure.stderr) throw error;
-    output = failure.stderr;
+    const failure = error as { code?: number; stdout: string; stderr: string };
+    if (failure.code !== 1) throw error;
+    streams = failure;
+    exit = 1;
   }
+  if (json) {
+    const issue = checkReport(streams.stdout, exit);
+    if (!issue) return;
+    const file = resolve(dirname(entry), issue.file);
+    if (!within(dirname(entry), file)) throw new Error(issue.message);
+    return { ...issue, file };
+  }
+  const output = streams.stderr;
+  if (!output && !exit) return;
   const result = diagnostic(output, entry);
   if (!result) throw new Error(output.trim());
   return result;
@@ -77,17 +91,20 @@ export async function format(compiler: string, text: string, signal: AbortSignal
   }
 }
 
-export function nativeServer(version: string) {
+function supports(version: string, minor: number) {
   const match = /^gorac v(\d+)\.(\d+)\.\d+(?=[\s+-]|$)/.exec(version);
-  return !!match && (+match[1] > 2 || (+match[1] === 2 && +match[2] >= 2));
+  return !!match && (+match[1] > 2 || (+match[1] === 2 && +match[2] >= minor));
 }
+
+export function nativeServer(version: string) { return supports(version, 2); }
+export function reports(version: string) { return supports(version, 5); }
 
 export async function version(compiler: string) {
   const { stdout } = await execute(compiler, ['version'], { timeout: 5000, windowsHide: true });
   return stdout.trim();
 }
 
-export type Action = 'run' | 'runFile' | 'dev' | 'test' | 'coverage' | 'workCheck' | 'workTest';
+export type Action = 'run' | 'runFile' | 'runTestFile' | 'dev' | 'test' | 'coverage' | 'workCheck' | 'workTest';
 
 // Stop at the containing VS Code folder. The compiler owns manifest parsing,
 // entry selection, workspace membership, and dependency resolution.
@@ -103,7 +120,18 @@ async function findRoot(file: string, folder: string | undefined, marker: string
   }
 }
 
+export async function testDirectory(file: string, folder?: string) {
+  return await findRoot(file, folder, 'gora.toml') ?? dirname(file);
+}
+
 export async function invocation(action: Action, active: string, folder: string | undefined, entry: string) {
+  if (action === 'runTestFile') {
+    if (!isAbsolute(active) || !active.endsWith('_test.gr') || !(await stat(active)).isFile()) {
+      throw new Error('Select a Gora test file (*_test.gr).');
+    }
+    const cwd = await testDirectory(active, folder);
+    return { cwd, args: ['test', active] };
+  }
   if (action === 'runFile') {
     // The context menu targets this exact file, even inside another project's tree.
     if (!isAbsolute(active) || !active.endsWith('.gr') || !(await stat(active)).isFile()) {

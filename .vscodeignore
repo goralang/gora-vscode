@@ -9,7 +9,8 @@ test/**
 tsconfig.json
 package-lock.json
 **/*.vsix
-out/gorac.js
+out/*.js
+!out/extension.js
 node_modules/**
 !node_modules/**/LICENSE*
 !node_modules/**/License.txt

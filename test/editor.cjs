@@ -193,6 +193,7 @@ exports.run = async function () {
   const mode = process.env.GORA_TEST;
   const root = vscode.workspace.workspaceFolders[0].uri.fsPath;
   if (mode === 'run-file') await runFile(root);
+  else if (['test-file', 'testing', 'test-control', 'multi-root'].includes(mode)) await require('./testing.cjs').verify(root, mode, until);
   else await checkEditor(root, mode);
   console.log('PASSED Gora extension host: ' + mode);
   fs.writeFileSync(path.join(root, 'passed'), mode);

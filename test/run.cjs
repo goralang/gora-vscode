@@ -8,11 +8,12 @@ const assert = require('node:assert/strict');
 const root = process.env.GORA_EXTENSION_PATH || path.resolve(__dirname, '..');
 const { GORAC, VSCODE_EXECUTABLE } = process.env;
 assert(GORAC && path.isAbsolute(GORAC), 'Set GORAC to the absolute path of gorac 2.2+');
-const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback', 'run-file'];
+const modes = ['cli', 'lsp', 'gorac-lsp', 'native', 'project', 'fallback', 'run-file', 'test-file'];
 const version = execFileSync(GORAC, ['version'], { encoding: 'utf8' });
 const sdk = /^gorac v(\d+)\.(\d+)\./.exec(version);
 assert(sdk && (+sdk[1] > 2 || (+sdk[1] === 2 && +sdk[2] >= 2)), version);
 if (+sdk[1] > 2 || +sdk[2] >= 3) modes.push('features');
+if (+sdk[1] > 2 || +sdk[2] >= 5) modes.push('testing', 'test-control', 'multi-root');
 for (const mode of modes) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(mode)) continue;
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gora-test-'));
@@ -20,9 +21,19 @@ for (const mode of modes) {
     const workspace = path.join(dir, '测试 project');
     const profile = path.join(dir, 'profile');
     fs.mkdirSync(workspace);
-    if (mode === 'project') {
+    let target = workspace;
+    if (['project', 'test-file', 'testing', 'test-control', 'multi-root'].includes(mode)) {
       execFileSync(GORAC, ['init', 'demo'], {cwd: workspace});
       execFileSync(GORAC, ['work', 'init', 'demo'], {cwd: workspace});
+      if (mode !== 'project') require('./testing.cjs').setup(workspace, mode);
+      if (mode === 'multi-root') {
+        const other = path.join(dir, 'second');
+        fs.mkdirSync(other);
+        execFileSync(GORAC, ['init', 'demo'], {cwd: other});
+        require('./testing.cjs').setup(other, mode);
+        target = path.join(dir, 'two.code-workspace');
+        fs.writeFileSync(target, JSON.stringify({ folders: [{ path: workspace }, { path: other }] }));
+      }
     } else {
       fs.writeFileSync(path.join(workspace, 'main.gr'), 'main()=>{print("😀") print(bad)}');
     }
@@ -32,7 +43,7 @@ for (const mode of modes) {
       'gora.compilerPath': GORAC,
       ...(mode === 'cli' ? { 'gora.languageServer': 'cli', 'gora.entry': 'main.gr' } : {}),
       ...(mode === 'run-file' ? { 'gora.entry': 'main.gr' } : {}),
-      'gora.warnTypes': true,
+      'gora.warnTypes': true, 'testing.saveBeforeTest': false,
       ...(mode === 'fallback' ? {
         'gora.serverPath': path.join(dir, 'not-installed')
       } : mode === 'gorac-lsp' ? {
@@ -45,7 +56,7 @@ for (const mode of modes) {
       '--disable-extensions', '--disable-workspace-trust', '--disable-gpu', '--skip-welcome', '--skip-release-notes',
       '--user-data-dir=' + profile, '--extensions-dir=' + path.join(dir, 'extensions'),
       '--extensionDevelopmentPath=' + root, '--extensionTestsPath=' + path.join(__dirname, 'editor.cjs'),
-      workspace
+      target
     ], { stdio: 'inherit', timeout: 90000, env: { ...process.env, GORA_TEST: mode } });
     if (result.error) throw result.error;
     assert.equal(result.status, 0);

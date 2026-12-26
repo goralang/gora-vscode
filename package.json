@@ -2,7 +2,7 @@
   "name": "gora-vscode",
   "displayName": "Gora",
   "description": "%description%",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "goralang",
   "license": "Apache-2.0",
   "repository": {
@@ -14,7 +14,8 @@
   },
   "categories": [
     "Programming Languages",
-    "Formatters"
+    "Formatters",
+    "Testing"
   ],
   "extensionKind": [
     "workspace"
@@ -33,7 +34,8 @@
     "vscode:prepublish": "npm run compile && esbuild src/extension.ts --bundle --platform=node --target=node20 --external:vscode --minify --outfile=out/extension.js",
     "package": "vsce package --out gora-vscode.vsix",
     "test": "npm run compile && node --test test/*.test.cjs",
-    "test:editor": "npm run compile && node test/run.cjs"
+    "test:editor": "npm run compile && node test/run.cjs",
+    "test:sdk": "npm run compile && node test/sdk.cjs"
   },
   "dependencies": {
     "vscode-languageclient": "12.0.0"
@@ -130,6 +132,18 @@
         "title": "%gora.restartLanguageServer.title%",
         "category": "Gora",
         "enablement": "editorLangId == gora && resourceScheme == file"
+      },
+      {
+        "command": "gora.runTestFile",
+        "title": "%gora.runTestFile.title%",
+        "category": "Gora",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "gora.refreshTests",
+        "title": "%gora.refreshTests.title%",
+        "category": "Gora",
+        "enablement": "isWorkspaceTrusted"
       }
     ],
     "menus": {
@@ -169,6 +183,14 @@
         {
           "command": "gora.restartLanguageServer",
           "when": "editorLangId == gora && resourceScheme == file"
+        },
+        {
+          "command": "gora.runTestFile",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourceFilename =~ /_test\\.gr$/"
+        },
+        {
+          "command": "gora.refreshTests",
+          "when": "isWorkspaceTrusted && workspaceFolderCount > 0"
         }
       ],
       "editor/title": [
@@ -183,6 +205,11 @@
           "command": "gora.runFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora",
           "group": "1_run@1"
+        },
+        {
+          "command": "gora.runTestFile",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourceFilename =~ /_test\\.gr$/",
+          "group": "1_run@2"
         }
       ],
       "editor/title/context": [
@@ -190,6 +217,11 @@
           "command": "gora.runFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr",
           "group": "1_run@1"
+        },
+        {
+          "command": "gora.runTestFile",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && resourceFilename =~ /_test\\.gr$/",
+          "group": "1_run@2"
         }
       ],
       "explorer/context": [
@@ -197,6 +229,11 @@
           "command": "gora.runFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && !explorerResourceIsFolder && !listMultiSelection",
           "group": "1_run@1"
+        },
+        {
+          "command": "gora.runTestFile",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && !explorerResourceIsFolder && !listMultiSelection && resourceFilename =~ /_test\\.gr$/",
+          "group": "1_run@2"
         }
       ]
     },
@@ -249,6 +286,20 @@
             "%mode.cli%"
           ],
           "description": "%gora.languageServer.description%"
+        },
+        "gora.testExplorer": {
+          "type": "boolean",
+          "scope": "window",
+          "default": true,
+          "description": "%gora.testExplorer.description%"
+        },
+        "gora.testTimeout": {
+          "type": "integer",
+          "scope": "resource",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 86400000,
+          "description": "%gora.testTimeout.description%"
         }
       }
     }
@@ -262,5 +313,8 @@
   ],
   "bugs": {
     "url": "https://github.com/goralang/gora-vscode/issues"
-  }
+  },
+  "activationEvents": [
+    "workspaceContains:**/*_test.gr"
+  ]
 }

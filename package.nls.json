@@ -1,5 +1,5 @@
 {
-  "description": "Gora language support with native gorac diagnostics, navigation, formatting, project tests and workspace tasks.",
+  "description": "Gora language support with gorac diagnostics, navigation, formatting, Test Explorer and coverage.",
   "gora.check.title": "Check",
   "gora.run.title": "Run",
   "gora.runFile.title": "Run Gora File",
@@ -16,5 +16,9 @@
   "gora.serverArgs.description": "Arguments for the explicit serverPath only, one per item.",
   "gora.languageServer.description": "Language service mode. Changes apply without reloading the window.",
   "mode.auto": "Use the configured external server, or native gorac lsp with Gora 2.2+. Older versions use CLI mode.",
-  "mode.cli": "Use gorac check and fmt without starting a language server."
+  "mode.cli": "Use gorac check and fmt without starting a language server.",
+  "gora.runTestFile.title": "Run Gora Tests in File",
+  "gora.refreshTests.title": "Refresh Gora Tests",
+  "gora.testExplorer.description": "Discover saved tests with Gora 2.5 or newer and enable Test Explorer and editor gutter actions.",
+  "gora.testTimeout.description": "Per-test time limit in milliseconds for Test Explorer runs. Set to 0 for no limit."
 }

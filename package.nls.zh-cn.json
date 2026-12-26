@@ -1,5 +1,5 @@
 {
-  "description": "使用 gorac 提供 Gora 诊断、导航、格式化、项目测试与工作区任务。",
+  "description": "用 gorac 编辑、运行和检查 Gora 代码，在测试视图中运行单个测试并查看覆盖率。",
   "gora.check.title": "检查",
   "gora.run.title": "运行",
   "gora.runFile.title": "运行 Gora 文件",
@@ -16,5 +16,9 @@
   "gora.serverArgs.description": "仅用于指定了 serverPath 的服务器，每项为一个参数。",
   "gora.languageServer.description": "语言服务模式。修改后自动生效，无需重新加载窗口。",
   "mode.auto": "优先使用指定的外部服务，否则用 Gora 2.2 起内置的 gorac lsp，旧版回退到命令行。",
-  "mode.cli": "使用 gorac check 和 fmt，不启动语言服务器。"
+  "mode.cli": "使用 gorac check 和 fmt，不启动语言服务器。",
+  "gora.runTestFile.title": "运行文件中的测试",
+  "gora.refreshTests.title": "刷新 Gora 测试",
+  "gora.testExplorer.description": "使用 Gora 2.5 或更高版本发现已保存的测试，在测试视图和行号旁提供运行入口。",
+  "gora.testTimeout.description": "在测试视图中运行单个用例的时限（毫秒）。0 表示不限时。"
 }

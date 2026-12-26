@@ -51,3 +51,23 @@ test('grammar matches route declarations without coloring identifiers as methods
   assert.doesNotMatch('let POST = "x"', match);
   assert.doesNotMatch('TARGET "/a"', match);
 });
+
+test('saved Gora tests activate Test Explorer and receive a separate trusted context action', () => {
+  assert.ok(manifest.activationEvents.includes('workspaceContains:**/*_test.gr'));
+  assert.ok(manifest.categories.includes('Testing'));
+  assert.equal(manifest.capabilities.virtualWorkspaces.supported, false);
+  const { commands, menus, configuration } = manifest.contributes;
+  for (const command of ['gora.runTestFile', 'gora.refreshTests']) {
+    assert.equal(commands.find(c => c.command === command).enablement, 'isWorkspaceTrusted');
+    assert.ok(menus.commandPalette.find(c => c.command === command).when.includes('isWorkspaceTrusted'));
+  }
+  for (const menu of ['editor/context', 'editor/title/context', 'explorer/context', 'commandPalette']) {
+    const selected = menus[menu].find(m => m.command === 'gora.runTestFile');
+    const generic = menus[menu].find(m => m.command === 'gora.runFile');
+    assert.equal(selected.when, generic.when + ' && resourceFilename =~ /_test\\.gr$/');
+  }
+  assert.equal(chinese['gora.runTestFile.title'], '运行文件中的测试');
+  assert.equal(configuration.properties['gora.testExplorer'].default, true);
+  const timeout = configuration.properties['gora.testTimeout'];
+  assert.deepEqual([timeout.type, timeout.minimum, timeout.maximum, timeout.default], ['integer', 0, 86400000, 0]);
+});

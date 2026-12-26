@@ -2,8 +2,11 @@ import * as vscode from 'vscode';
 import { basename, isAbsolute } from 'node:path';
 import type { LanguageClient } from 'vscode-languageclient/node';
 import * as gorac from './gorac';
+import { dirty, TestExplorer } from './testing';
+import { discoverable } from './testFiles';
 
 const selector = { language: 'gora', scheme: 'file' };
+let explorer: TestExplorer | undefined;
 let client: LanguageClient | undefined;
 let providers: vscode.Disposable | undefined;
 let queue = Promise.resolve();
@@ -55,27 +58,26 @@ async function task(command: gorac.Action, resource?: vscode.Uri) {
   const folder = vscode.workspace.getWorkspaceFolder(uri);
   const { cwd, args } = await gorac.invocation(command, uri.fsPath, folder?.uri.fsPath,
     config(uri).get('entry', ''));
-  const dirty = vscode.workspace.textDocuments.some(doc => {
-    if (!doc.isDirty || doc.uri.scheme !== 'file') return false;
-    return doc.fileName === uri.fsPath || (gorac.within(cwd, doc.fileName) &&
-      /(?:\.gr|[\\/]gora\.(?:toml|lock|work))$/i.test(doc.fileName));
-  });
-  if (dirty) {
+  if (dirty(cwd) || vscode.workspace.textDocuments.some(d => d.fileName === uri.fsPath && d.isDirty)) {
     throw new Error('Save the modified Gora files before running a task.');
+  }
+  if (command === 'runTestFile' && folder && explorer && discoverable(folder.uri.fsPath, uri.fsPath)) {
+    return explorer.runFile(uri);
   }
   // Pass arguments individually, even for entries containing spaces or shell characters.
   const execution = new vscode.ProcessExecution(compiler(), args, { cwd });
+  const single = command === 'runFile' || command === 'runTestFile';
   const definition = { type: 'gora', command, cwd };
   const task = new vscode.Task(
-    command === 'runFile' ? { ...definition, file: uri.fsPath } : definition,
-    folder ?? vscode.TaskScope.Global, command === 'runFile' ? 'run ' + basename(uri.fsPath) : command,
+    single ? { ...definition, file: uri.fsPath } : definition,
+    folder ?? vscode.TaskScope.Global, single ? args[0] + ' ' + basename(uri.fsPath) : command,
     'Gora', execution
   );
-  if (command === 'test' || command === 'coverage' || command === 'workTest') task.group = vscode.TaskGroup.Test;
+  if (command === 'runTestFile' || command === 'test' || command === 'coverage' || command === 'workTest') task.group = vscode.TaskGroup.Test;
   await vscode.tasks.executeTask(task);
 }
 
-function cli() {
+function cli(json: boolean) {
   const problems = vscode.languages.createDiagnosticCollection('gorac');
   let pending: AbortController | undefined;
   function clear() {
@@ -89,7 +91,7 @@ function cli() {
     try {
       const file = savedEntry(doc);
       const issue = await gorac.check(compiler(), file, config(doc.uri).get('warnTypes', false),
-        vscode.env.language.startsWith('zh'), request.signal);
+        vscode.env.language.startsWith('zh'), request.signal, json);
       if (request.signal.aborted) return;
       if (!issue) {
         if (manual) vscode.window.setStatusBarMessage('Gora: check passed', 3000);
@@ -97,7 +99,7 @@ function cli() {
       }
       const target = await vscode.workspace.openTextDocument(vscode.Uri.file(issue.file));
       if (request.signal.aborted || target.isDirty) return;
-      const [start, end] = gorac.columns(target.lineAt(issue.line).text, issue.column);
+      const [start, end] = issue.utf16 ?? gorac.columns(target.lineAt(issue.line).text, issue.column);
       const severity = issue.code.startsWith('W') ? vscode.DiagnosticSeverity.Warning : vscode.DiagnosticSeverity.Error;
       const item = new vscode.Diagnostic(new vscode.Range(issue.line, start, issue.line, end), issue.message, severity);
       item.source = 'gorac';
@@ -138,6 +140,11 @@ function cli() {
   );
 }
 
+function stopTests() {
+  explorer?.dispose();
+  explorer = undefined;
+}
+
 async function stop() {
   const previous = client;
   client = undefined;
@@ -153,15 +160,26 @@ async function connect(status: vscode.LanguageStatusItem) {
   status.text = 'Gora: Starting';
   status.detail = undefined;
   status.severity = vscode.LanguageStatusSeverity.Information;
+  stopTests();
   await stop();
   await vscode.commands.executeCommand('setContext', 'gora.lsp', false);
   if (disposed) return;
+  let version = '';
   try {
-    if (config().get('languageServer') !== 'cli') {
-      const external = config().get<string>('serverPath', '');
+    const auto = config().get('languageServer') !== 'cli';
+    const external = config().get<string>('serverPath', '');
+    try {
+      version = await gorac.version(compiler());
+    } catch (error) {
+      if (auto && !external) throw error;
+    }
+    if (disposed) return;
+    if (gorac.reports(version) && config().get('testExplorer', true)) {
+      explorer = new TestExplorer(compiler(), report);
+    }
+    if (auto) {
       if (external && !isAbsolute(external)) throw new Error('gora.serverPath must be an absolute path.');
       const command = external || compiler();
-      const version = external ? '' : await gorac.version(command);
       status.detail = external || version;
       if (external || gorac.nativeServer(version)) {
         const args = external ? config().get<string[]>('serverArgs', []) :
@@ -201,8 +219,9 @@ async function connect(status: vscode.LanguageStatusItem) {
     status.busy = false;
   }
   if (!disposed) {
-    providers = cli();
+    providers = cli(gorac.reports(version));
     status.text = 'Gora: CLI';
+    status.detail ??= version || undefined;
   }
 }
 
@@ -213,10 +232,18 @@ export async function activate(context: vscode.ExtensionContext) {
   status.command = { command: 'gora.restartLanguageServer', title: 'Restart Language Server' };
   // Serialize changes so that two clients never publish diagnostics for the same buffer.
   const restart = () => queue = queue.then(() => connect(status)).catch(report);
-  const settings = ['compilerPath', 'languageServer', 'serverPath', 'serverArgs', 'warnTypes'];
+  const settings = ['compilerPath', 'languageServer', 'serverPath', 'serverArgs', 'warnTypes', 'testExplorer'];
   context.subscriptions.push(status,
     vscode.commands.registerCommand('gora.restartLanguageServer', restart),
     vscode.commands.registerCommand('gora.runFile', (uri?: vscode.Uri) => task('runFile', uri).catch(report)),
+    vscode.commands.registerCommand('gora.runTestFile', (uri?: vscode.Uri) => task('runTestFile', uri).catch(report)),
+    vscode.commands.registerCommand('gora.refreshTests', async () => {
+      await queue;
+      if (explorer) return explorer.refresh().catch(report);
+      void vscode.window.showInformationMessage(vscode.env.language.startsWith('zh') ?
+        '请启用 gora.testExplorer 并使用 Gora 2.5 或更高版本。' :
+        'Enable gora.testExplorer and use Gora 2.5 or newer.');
+    }),
     vscode.workspace.onDidChangeConfiguration(event => {
       if (settings.some(key => event.affectsConfiguration('gora.' + key))) void restart();
     }));
@@ -229,5 +256,6 @@ export async function activate(context: vscode.ExtensionContext) {
 export async function deactivate() {
   disposed = true;
   await queue;
+  stopTests();
   await stop();
 }
