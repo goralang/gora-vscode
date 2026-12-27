@@ -45,6 +45,7 @@ exports.verify = async (root, until) => {
     assert.ok(!vscode.tasks.taskExecutions.some(e => e.task.definition.type === 'gora'));
   }
   const again = 'gora.runFileWithLastInput';
+  const fromInput = 'gora.runFromInput';
   const open = 'gora.openLastInput';
   const forget = 'gora.forgetLastInput';
   async function checkOpen(target, expected) {
@@ -55,6 +56,9 @@ exports.verify = async (root, until) => {
   async function checkRun(target, repeat = false, expected = input, sourceFile = source) {
     if (repeat) await command(again, target);
     else await pick(target);
+    await expectRun(repeat, expected, sourceFile);
+  }
+  async function expectRun(repeat, expected = input, sourceFile = source) {
     const result = await until(() => ended.shift());
     assert.equal(result.exitCode, 0);
     const task = result.execution.task;
@@ -89,8 +93,37 @@ exports.verify = async (root, until) => {
     // The explicit URI wins over the active editor, including a different
     // source with the same basename. Opening or forgetting never runs it.
     await vscode.window.showTextDocument(second);
+    await command(fromInput, input);
+    await noTask();
     await checkOpen(source, input);
+    await command(fromInput, secondInput);
+    await noTask();
+    await command(fromInput);
+    await expectRun(true);
+
+    // Two programs can share this input. Never choose one on cancellation,
+    // or follow a record removed while the quick pick is still open.
+    const shared = vscode.Uri.file(path.join(dir, 'another.gr'));
+    fs.copyFileSync(source.fsPath, shared.fsPath);
+    await checkRun(shared, false, input, shared);
+    await checkOpen(shared, input);
+    for (const action of ['cancel', 'accept', 'stale']) {
+      const pending = command(fromInput, input);
+      await wait(450);
+      if (action === 'cancel') await command('workbench.action.closeQuickOpen');
+      else {
+        await command('quickInput.last');
+        if (action === 'stale') await command(forget, shared);
+        await command('quickInput.accept');
+      }
+      await pending;
+      if (action === 'accept') await expectRun(true, input, shared);
+      else await noTask();
+    }
+    await command(fromInput, input);
+    await expectRun(true);
     await command(forget, source);
+    await command(fromInput);
     await command(again, source);
     await noTask();
     assert.equal(fs.readFileSync(input.fsPath, 'utf8'), '{"ids":[42]}');
@@ -111,6 +144,7 @@ exports.verify = async (root, until) => {
     assert.ok(await data.edit(edit => edit.insert(new vscode.Position(0, 0), ' ')));
     await checkOpen(source, input);
     assert.equal(data.document.getText(), ' {"ids":[42]}');
+    await command(fromInput);
     await pick(source);
     await command(again, source);
     await noTask();
@@ -162,8 +196,51 @@ exports.verify = async (root, until) => {
     assert.ok(editor.document.isDirty);
     await checkOpen(source, input);
     assert.ok(editor.document.isDirty);
+    await command(fromInput, input);
+    await noTask();
+    console.log('Verified active input reruns, shared selections, picker cancellation, stale and dirty files');
     console.log('Verified open and forget per source without starting a task, saving or deleting input');
     console.log('Verified last input per source, cancellation, replacement, renames, missing and dirty paths');
+  } finally {
+    sub.dispose();
+  }
+};
+
+exports.correctInput = async (dir, until, fromInput = false) => {
+  const source = vscode.Uri.file(path.join(dir, 'main.gr'));
+  const chosen = vscode.Uri.file(path.join(dir, 'zz 预检 & 😀.json'));
+  const good = fs.readFileSync(path.join(dir, 'valid.json'), 'utf8');
+  fs.copyFileSync(path.join(dir, 'sample.json'), chosen.fsPath);
+  const ended = [];
+  const sub = vscode.tasks.onDidEndTaskProcess(e => {
+    if (e.execution.task.definition.type === 'gora') ended.push(e);
+  });
+  try {
+    const pick = command('gora.runFileWithInput', source);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    await command('quickInput.last');
+    await command('quickInput.accept');
+    await pick;
+    const first = await until(() => ended.shift());
+    assert.equal(first.exitCode, 1);
+    assert.deepEqual(first.execution.task.execution.args, ['run', source.fsPath, '--', chosen.fsPath]);
+    await command('gora.openLastInput', source);
+    const editor = await until(() => {
+      const active = vscode.window.activeTextEditor;
+      return active?.document.fileName === chosen.fsPath && active;
+    });
+    const doc = editor.document;
+    assert.ok(await editor.edit(e => e.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), good)));
+    assert.ok(await doc.save());
+    if (fromInput) await command('gora.runFromInput', chosen);
+    else await command('gora.runFileWithLastInput', source);
+    const second = await until(() => ended.shift());
+    assert.equal(second.execution.task.definition.command, 'runFileWithLastInput');
+    assert.equal(second.exitCode, 0);
+    assert.deepEqual(second.execution.task.execution.args, first.execution.task.execution.args);
+    await command('gora.forgetLastInput', source);
+    assert.equal(fs.readFileSync(chosen.fsPath, 'utf8'), good);
+    await command('workbench.action.closeActiveEditor');
   } finally {
     sub.dispose();
   }

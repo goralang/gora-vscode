@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vscode = require('vscode');
 const { sample, calls } = require('./inventory.cjs');
+const { correctInput } = require('./input.cjs');
 const { insert } = require('./insert.cjs');
 const command = vscode.commands.executeCommand;
 
@@ -50,45 +51,6 @@ async function navigation(dir, until) {
   assert.deepEqual(fields.map(k => k.label).sort(), ['active', 'kg', 'label', 'quantity', 'row', 'sku']);
   assert.equal(fs.readFileSync(file, 'utf8'), original);
   await command('workbench.action.revertAndCloseActiveEditor');
-}
-
-async function correctInput(dir, until) {
-  const source = vscode.Uri.file(path.join(dir, 'main.gr'));
-  const chosen = vscode.Uri.file(path.join(dir, 'zz 预检 & 😀.json'));
-  const good = fs.readFileSync(path.join(dir, 'valid.json'), 'utf8');
-  fs.copyFileSync(path.join(dir, 'sample.json'), chosen.fsPath);
-  const ended = [];
-  const sub = vscode.tasks.onDidEndTaskProcess(e => {
-    if (e.execution.task.definition.type === 'gora') ended.push(e);
-  });
-  try {
-    const pick = command('gora.runFileWithInput', source);
-    await new Promise(resolve => setTimeout(resolve, 500));
-    await command('quickInput.last');
-    await command('quickInput.accept');
-    await pick;
-    const first = await until(() => ended.shift());
-    assert.equal(first.exitCode, 1);
-    assert.deepEqual(first.execution.task.execution.args, ['run', source.fsPath, '--', chosen.fsPath]);
-    await command('gora.openLastInput', source);
-    const editor = await until(() => {
-      const active = vscode.window.activeTextEditor;
-      return active?.document.fileName === chosen.fsPath && active;
-    });
-    const doc = editor.document;
-    assert.ok(await editor.edit(e => e.replace(new vscode.Range(doc.positionAt(0), doc.positionAt(doc.getText().length)), good)));
-    assert.ok(await doc.save());
-    await command('gora.runFileWithLastInput', source);
-    const second = await until(() => ended.shift());
-    assert.equal(second.execution.task.definition.command, 'runFileWithLastInput');
-    assert.equal(second.exitCode, 0);
-    assert.deepEqual(second.execution.task.execution.args, first.execution.task.execution.args);
-    await command('gora.forgetLastInput', source);
-    assert.equal(fs.readFileSync(chosen.fsPath, 'utf8'), good);
-    await command('workbench.action.closeActiveEditor');
-  } finally {
-    sub.dispose();
-  }
 }
 
 exports.verify = async (root, mode, until) => {

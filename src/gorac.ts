@@ -13,6 +13,16 @@ export function within(root: string, file: string) {
   return !isAbsolute(path) && path !== '..' && !path.startsWith('..' + sep);
 }
 
+// An input can be shared by several programs. Keep each original selection
+// so an open picker can distinguish it from a replacement at the same path.
+export function sourcesForInput<T extends { fsPath: string }>(inputs: ReadonlyMap<string, T>, path: string) {
+  const matches: { source: string; input: T }[] = [];
+  for (const [source, input] of inputs) {
+    if (!relative(input.fsPath, path)) matches.push({ source, input });
+  }
+  return matches;
+}
+
 export function entryFile(active: string, folder: string | undefined, setting: string) {
   if (!setting) return active;
   if (!folder || isAbsolute(setting) || !setting.endsWith('.gr') || !within(folder, resolve(folder, setting))) {

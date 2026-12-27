@@ -1,10 +1,35 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { diagnostic, columns, entryFile } = require('../out/gorac');
+const { diagnostic, columns, entryFile, sourcesForInput } = require('../out/gorac');
 
 const folder = path.resolve('中文 project');
 const entry = path.join(folder, 'src', 'main.gr');
+
+test('matches a saved input by full path, including spaces and Unicode', () => {
+  const selected = { fsPath: path.join(folder, '😀 data', 'sample.json') };
+  const choices = new Map([[entry, selected]]);
+  assert.deepEqual(sourcesForInput(choices, path.join(folder, 'sample.json')), []);
+  assert.deepEqual(sourcesForInput(choices, path.dirname(selected.fsPath)), []);
+  assert.deepEqual(sourcesForInput(choices, selected.fsPath + '.bak'), []);
+  assert.deepEqual(sourcesForInput(choices, selected.fsPath), [{ source: entry, input: selected }]);
+});
+
+test('a shared input retains independent sources and detects replaced selections', () => {
+  const selected = { fsPath: path.join(folder, 'sample.json') };
+  const other = path.join(folder, 'tools', 'main.gr');
+  const choices = new Map([[entry, selected], [other, { ...selected }]]);
+  const all = () => sourcesForInput(choices, selected.fsPath);
+  const original = all();
+  assert.deepEqual(original.map(m => m.source), [entry, other]);
+  assert.equal(original[1].input, choices.get(other));
+  choices.set(entry, { ...selected });
+  assert.notEqual(original[0].input, all()[0].input);
+  choices.delete(other);
+  assert.deepEqual(all().map(m => m.source), [entry]);
+  choices.set(entry, { fsPath: path.join(folder, 'valid.json') });
+  assert.deepEqual(all(), []);
+});
 
 test('checks a configured entry instead of treating a library as a program', () => {
   assert.equal(entryFile(entry, undefined, ''), entry);

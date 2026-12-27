@@ -6,6 +6,8 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { StreamMessageReader, StreamMessageWriter, createMessageConnection } = require('vscode-jsonrpc/node');
 const { invocation } = require('../out/gorac');
+const { testFile } = require('../out/testProcess');
+const { coverageLines } = require('../out/reports');
 
 exports.sample = (exe, root, example) => {
   const dir = path.join(root, '采样 & ' + example);
@@ -43,14 +45,14 @@ exports.language = async (exe, cwd, calls, inspect) => {
       return { line: lines.length - 1, character: lines.at(-1).length };
     }
     const ask = (method, key, extra = {}) => rpc.sendRequest('textDocument/' + method, {
-      textDocument: { uri }, position: at(key), ...extra
+      textDocument: { uri }, ...(key === undefined ? {} : { position: at(key) }), ...extra
     });
     for (const [key, label, active] of calls) {
       const result = await ask('signatureHelp', key);
       assert.equal(result.signatures[result.activeSignature].label, label);
       assert.equal(result.activeParameter, active);
     }
-    if (inspect) await inspect(ask, at, uri);
+    if (inspect) await inspect(ask, at, uri, init.capabilities);
     await rpc.sendRequest('shutdown', null);
     await rpc.sendNotification('exit');
   } finally {
@@ -58,4 +60,19 @@ exports.language = async (exe, cwd, calls, inspect) => {
     rpc.dispose();
     server.kill();
   }
+};
+
+exports.coverage = async (exe, dir, tests, lineCount, branchCount) => {
+  const result = await testFile(exe, dir, path.join(dir, 'library_test.gr'),
+    { coverage: true }, AbortSignal.timeout(60000));
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.tests.length, tests);
+  assert.ok(result.tests.every(t => t.status === 'passed'));
+  assert.equal(result.coverage.size, 1);
+  const lines = coverageLines([...result.coverage.values()][0]);
+  assert.equal(lines.length, lineCount);
+  assert.ok(lines.every(([, row]) => row.hit));
+  const branches = lines.flatMap(([, row]) => row.branches);
+  assert.equal(branches.length, branchCount);
+  assert.ok(branches.every(b => b.hit));
 };

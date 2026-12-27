@@ -13,6 +13,20 @@ async function until(probe) {
   throw new Error('Timed out: ' + probe);
 }
 
+// A provider can become available shortly after activation or a reconnect.
+// Check readiness without applying edits, then run the real action exactly once.
+async function format(doc) {
+  const command = vscode.commands.executeCommand;
+  await until(async () => {
+    if (vscode.window.activeTextEditor?.document !== doc) return false;
+    const edits = await command('vscode.executeFormatDocumentProvider', doc.uri, { tabSize: 4, insertSpaces: true });
+    return edits?.length;
+  });
+  const version = doc.version;
+  await command('editor.action.formatDocument');
+  await until(() => doc.version > version);
+}
+
 async function tasks(doc, replace) {
   const listener = require('node:net').createServer();
   await new Promise(resolve => listener.listen(0, '127.0.0.1', resolve));
@@ -121,7 +135,7 @@ async function checkEditor(root, mode) {
     await conf.update('languageServer', 'cli', vscode.ConfigurationTarget.Global);
     await until(async () => (await vscode.commands.getCommands()).includes('gora.check') &&
       !diagnostics(doc.uri).length);
-    await command('editor.action.formatDocument');
+    await format(doc);
     assert.match(doc.getText(), /main\(\) =>/);
   } else if (mode === 'project') {
     const finished = new Map();
@@ -162,7 +176,7 @@ async function checkEditor(root, mode) {
     assert.equal(hover.contents[0].value, new vscode.MarkdownString().appendText('twice(n)').value);
     const [definition] = await command('vscode.executeDefinitionProvider', doc.uri, pos);
     assert.equal(definition.uri.fsPath, library);
-    await command('editor.action.formatDocument');
+    await format(doc);
     assert.match(doc.getText(), /main\(\) => \{\r?\n    print\(lib.twice\(21\)\)/);
     assert.equal(fs.readFileSync(file, 'utf8'), original);
   } else {
@@ -172,7 +186,7 @@ async function checkEditor(root, mode) {
     assert.equal(issue.range.start.character, original.indexOf('bad'));
     await replace('main()=>{print(42)}');
     assert.equal(diagnostics(doc.uri).length, 0);
-    await command('editor.action.formatDocument');
+    await format(doc);
     assert.match(doc.getText(), /main\(\) => \{\r?\n    print\(42\)/);
     assert.equal(fs.readFileSync(file, 'utf8'), original);
     await replace('increment(x)=>x+1\nmain()=>{print(increment("3"))}');
@@ -197,6 +211,7 @@ exports.run = async function () {
   else if (mode === 'columns') await require('./hints.cjs').verify(root, until);
   else if (mode === 'rows') await require('./rowEditor.cjs').verify(root, until);
   else if (mode === 'inventory' || mode === 'inventory-lsp') await require('./inventoryEditor.cjs').verify(root, mode, until);
+  else if (mode === 'receiving' || mode === 'receiving-lsp') await require('./receivingEditor.cjs').verify(root, mode, until);
   else if (['test-file', 'testing', 'test-control', 'multi-root'].includes(mode)) await require('./testing.cjs').verify(root, mode, until);
   else await checkEditor(root, mode);
   console.log('PASSED Gora extension host: ' + mode);

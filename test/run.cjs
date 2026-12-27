@@ -17,6 +17,7 @@ if (+sdk[1] > 2 || +sdk[2] >= 5) modes.push('testing', 'test-control', 'multi-ro
 if (+sdk[1] > 2 || +sdk[2] >= 6) modes.push('columns');
 if (+sdk[1] > 2 || +sdk[2] >= 7) modes.push('rows');
 if (+sdk[1] > 2 || +sdk[2] >= 8) modes.push('inventory', 'inventory-lsp');
+if (+sdk[1] > 2 || +sdk[2] >= 9) modes.push('receiving', 'receiving-lsp');
 for (const mode of process.argv.slice(2)) assert.ok(modes.includes(mode), 'Unsupported scenario: ' + mode);
 for (const mode of modes) {
   if (process.argv.length > 2 && !process.argv.slice(2).includes(mode)) continue;
@@ -48,11 +49,11 @@ for (const mode of modes) {
       ...(mode === 'cli' ? { 'gora.languageServer': 'cli', 'gora.entry': 'main.gr' } : {}),
       ...(mode === 'run-file' ? { 'gora.entry': 'main.gr' } : {}),
       ...(mode === 'input-file' ? { 'gora.entry': 'main.gr', 'files.simpleDialog.enable': true } : {}),
-      ...(mode === 'inventory' ? { 'files.simpleDialog.enable': true } : {}),
+      ...(['inventory', 'receiving'].includes(mode) ? { 'files.simpleDialog.enable': true } : {}),
       'gora.warnTypes': true, 'testing.saveBeforeTest': false,
       ...(mode === 'fallback' ? {
         'gora.serverPath': path.join(dir, 'not-installed')
-      } : mode === 'gorac-lsp' || mode === 'inventory-lsp' ? {
+      } : ['gorac-lsp', 'inventory-lsp', 'receiving-lsp'].includes(mode) ? {
         'gora.serverPath': GORAC, 'gora.serverArgs': ['--lang=zh', 'lsp', '--stdio', '--warn-types']
       } : mode === 'lsp' ? {
         'gora.serverPath': process.execPath, 'gora.serverArgs': [path.join(__dirname, 'server.cjs')]

@@ -58,6 +58,21 @@ test('grammar matches route declarations without coloring identifiers as methods
   assert.doesNotMatch('TARGET "/a"', match);
 });
 
+test('rerunning from the active input is local, trusted and scoped to that editor', () => {
+  const { commands, menus } = manifest.contributes;
+  const id = 'gora.runFromInput';
+  assert.equal(commands.find(c => c.command === id).enablement, 'isWorkspaceTrusted');
+  assert.equal(defaults[id + '.title'], 'Rerun Gora with This Input');
+  assert.equal(chinese[id + '.title'], '用此输入文件重新运行 Gora');
+  assert.deepEqual(Object.keys(menus).filter(m => menus[m].some(c => c.command === id)).sort(),
+    ['commandPalette', 'editor/context']);
+  for (const name of ['commandPalette', 'editor/context']) {
+    const item = menus[name].find(c => c.command === id);
+    assert.equal(item.when, 'isWorkspaceTrusted && resourceScheme == file && gora.activeInput');
+    if (name === 'editor/context') assert.equal(item.group, '1_run@6');
+  }
+});
+
 test('repeat input menus are restricted to the exact local sources with a selection', () => {
   const { commands, menus } = manifest.contributes;
   const id = 'gora.runFileWithLastInput';

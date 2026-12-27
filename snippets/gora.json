@@ -100,5 +100,32 @@
       "${1:readOr}(${2:row}, fallback: ${3|int,string,float,bool|}): result[${3}, string] => json.get_${3}_or(${2}, \"${4:quantity}\", fallback)$0"
     ],
     "description": "Gora 2.8 · Use a typed fallback only when the JSON field is absent"
+  },
+  "Gora 2.9 · Dictionary pairs": {
+    "prefix": "grpair",
+    "body": [
+      "loop ${1:key}, ${2:value} in ${3:counts} {",
+      "    print(${1}, ${2})",
+      "}$0"
+    ],
+    "description": "Gora 2.9 · Iterate over dictionary keys and values in insertion order"
+  },
+  "Gora 2.9 · Count dictionary entries": {
+    "prefix": "grdict",
+    "body": [
+      "import dict \"std/dict\"",
+      "",
+      "main() => {",
+      "    let~ ${1:counts} = dict.new()",
+      "    loop ${2:sku} in ${3:[\"A\", \"B\", \"A\"]} {",
+      "        ${1}[${2}] = dict.get_or(${1}, ${2}, 0) + 1",
+      "    }",
+      "    print(len(${1}))",
+      "    loop ${2}, ${4:qty} in ${1} {",
+      "        print(${2}, ${4})",
+      "    }",
+      "}$0"
+    ],
+    "description": "Gora 2.9 · Count repeated strings and print totals in first-seen order"
   }
 }

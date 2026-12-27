@@ -2,8 +2,6 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const samples = require('./samples.cjs');
-const { testFile } = require('../out/testProcess');
-const { coverageLines } = require('../out/reports');
 
 exports.sample = (exe, root) => samples.sample(exe, root, 'inventory');
 exports.calls = [
@@ -55,17 +53,6 @@ exports.verify = async (exe, root) => {
     issues: [{ row: 0, field: '$', reason: 'expected JSON object' }]
   }, 1);
   await samples.language(exe, dir, exports.calls, inspect);
-  const result = await testFile(exe, dir, path.join(dir, 'library_test.gr'),
-    { coverage: true }, AbortSignal.timeout(60000));
-  assert.deepEqual(result.errors, []);
-  assert.equal(result.tests.length, 8);
-  assert.ok(result.tests.every(t => t.status === 'passed'));
-  assert.equal(result.coverage.size, 1);
-  const lines = coverageLines([...result.coverage.values()][0]);
-  assert.equal(lines.length, 40);
-  assert.ok(lines.every(([, row]) => row.hit));
-  const branches = lines.flatMap(([, row]) => row.branches);
-  assert.equal(branches.length, 26);
-  assert.ok(branches.every(b => b.hit));
+  await samples.coverage(exe, dir, 8, 40, 26);
   console.log('Verified Gora 2.8 inventory, four defaults, local navigation and 8 tests with 40 lines and 26 branches');
 };

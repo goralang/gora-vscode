@@ -81,8 +81,23 @@ async function pickInput(source: vscode.Uri) {
 // the source paths, never the chosen input paths or contents.
 const inputs = new Map<string, vscode.Uri>();
 
+function currentSources(resource?: vscode.Uri) {
+  const uri = vscode.window.activeTextEditor?.document.uri;
+  if (uri?.scheme !== 'file' || (resource && (resource.scheme !== 'file' || relative(resource.fsPath, uri.fsPath)))) {
+    return [];
+  }
+  return gorac.sourcesForInput(inputs, uri.fsPath);
+}
+
+function updateActiveInput() {
+  return vscode.commands.executeCommand('setContext', 'gora.activeInput', currentSources().length > 0);
+}
+
 function updateInputMenus() {
-  return vscode.commands.executeCommand('setContext', 'gora.inputSources', [...inputs.keys()]);
+  return Promise.all([
+    vscode.commands.executeCommand('setContext', 'gora.inputSources', [...inputs.keys()]),
+    updateActiveInput()
+  ]);
 }
 
 function forgetInputs(files: readonly vscode.Uri[]) {
@@ -131,6 +146,22 @@ async function lastRun(uri: vscode.Uri) {
 async function openLastInput(resource?: vscode.Uri) {
   const previous = await lastRun(resource ?? active().uri);
   if (previous) await vscode.commands.executeCommand('vscode.open', previous.input, { preview: false });
+}
+
+async function runFromInput(resource?: vscode.Uri) {
+  const matches = currentSources(resource);
+  if (!matches.length) return;
+  const choice = matches.length === 1 ? matches[0] : await vscode.window.showQuickPick(
+    matches.map(m => ({ ...m, label: basename(m.source), description: dirname(m.source) })),
+    {
+      placeHolder: vscode.env.language.startsWith('zh') ? '选择要运行的 Gora 源码' : 'Select a Gora source file to run',
+      matchOnDescription: true
+    }
+  );
+  // The active editor, a folder or the source's input may have changed while
+  // choosing. Never follow a stale action to another file.
+  if (!choice || !currentSources(resource).some(m => m.source === choice.source && m.input === choice.input)) return;
+  await task('runFileWithLastInput', vscode.Uri.file(choice.source));
 }
 
 async function task(requested: gorac.Action | 'runFileWithLastInput', resource?: vscode.Uri) {
@@ -333,6 +364,7 @@ export async function activate(context: vscode.ExtensionContext) {
   const restart = () => queue = queue.then(() => connect(status)).catch(report);
   const settings = ['compilerPath', 'languageServer', 'serverPath', 'serverArgs', 'warnTypes', 'testExplorer'];
   context.subscriptions.push(status,
+    vscode.window.onDidChangeActiveTextEditor(() => { if (inputs.size) void updateActiveInput(); }),
     vscode.workspace.onDidDeleteFiles(event => forgetInputs(event.files)),
     vscode.workspace.onDidRenameFiles(event => forgetInputs(event.files.flatMap(f => [f.oldUri, f.newUri]))),
     vscode.workspace.onDidChangeWorkspaceFolders(event => forgetInputs(event.removed.map(f => f.uri))),
@@ -341,6 +373,7 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('gora.runFileWithInput', (uri?: vscode.Uri) => task('runFileWithInput', uri).catch(report)),
     vscode.commands.registerCommand('gora.runFileWithLastInput', (uri?: vscode.Uri) => task('runFileWithLastInput', uri).catch(report)),
     vscode.commands.registerCommand('gora.openLastInput', (uri?: vscode.Uri) => openLastInput(uri).catch(report)),
+    vscode.commands.registerCommand('gora.runFromInput', (uri?: vscode.Uri) => runFromInput(uri).catch(report)),
     vscode.commands.registerCommand('gora.forgetLastInput', (uri?: vscode.Uri) => forgetLastInput(uri).catch(report)),
     vscode.commands.registerCommand('gora.runTestFile', (uri?: vscode.Uri) => task('runTestFile', uri).catch(report)),
     vscode.commands.registerCommand('gora.refreshTests', async () => {

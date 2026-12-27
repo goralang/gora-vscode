@@ -80,6 +80,7 @@ test_after() => true
   if (+major > 2 || +minor >= 6) await require('./columns.cjs').verify(exe, root);
   if (+major > 2 || +minor >= 7) await require('./rows.cjs').verify(exe, root);
   if (+major > 2 || +minor >= 8) await require('./inventory.cjs').verify(exe, root);
+  if (+major > 2 || +minor >= 9) await require('./receiving.cjs').verify(exe, root);
 }
 
 (async () => {

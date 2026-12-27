@@ -1,11 +1,12 @@
 {
-  "description": "编辑、运行和测试 Gora 程序，查找和重命名局部变量，打开或复用输入文件，查看测试覆盖率。",
+  "description": "编辑、运行和测试 Gora 程序，查看记录字段提示和测试覆盖率，从输入文件重跑程序。",
   "gora.check.title": "检查",
   "gora.run.title": "运行",
   "gora.runFile.title": "运行 Gora 文件",
   "gora.runFileWithInput.title": "选择输入文件并运行 Gora…",
   "gora.runFileWithLastInput.title": "使用上次的输入文件运行 Gora",
   "gora.openLastInput.title": "打开上次的输入文件",
+  "gora.runFromInput.title": "用此输入文件重新运行 Gora",
   "gora.forgetLastInput.title": "清除上次的输入文件记录",
   "gora.dev.title": "启动开发服务器",
   "gora.test.title": "测试项目",

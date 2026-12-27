@@ -1,6 +1,6 @@
 # Gora for VS Code
 
-在 VS Code 中编辑、运行和测试 `.gr` 文件。右键可以直接运行，也可以[选择、打开或复用输入文件](#选择输入文件运行)。搭配 [Gora v2.8.0](https://github.com/goralang/Gora/releases/tag/v2.8.0)，可以在[库存预检](#库存预检和局部变量)示例中逐行检查 JSON，跳到循环变量的声明，按作用域查找引用和重命名。可在[测试视图](#在测试视图运行一个用例)单独运行用例并查看覆盖率。扩展使用本机的 `gorac`，不下载或捆绑编译器。
+在 VS Code 中编辑、运行和测试 `.gr` 文件。右键源码可以直接运行，也可以[选择一个输入文件，改完后在输入文件中右键重跑](#选择输入文件运行)。搭配 [Gora v2.9.0](https://github.com/goralang/Gora/releases/tag/v2.9.0)，试试[入库汇总](#入库汇总和构造字段提示)示例，按首次出现顺序汇总重复的货号，查看每个构造参数对应的字段。可在[测试视图](#在测试视图运行一个用例)单独运行用例并查看覆盖率。扩展使用本机的 `gorac`，不下载或捆绑编译器。
 
 ## 安装
 
@@ -8,7 +8,7 @@
 2. 从 [GitHub Releases](https://github.com/goralang/gora-vscode/releases/latest) 下载 `.vsix` 和 `SHA256SUMS`。核对 SHA-256 后，在扩展视图的“…”菜单选择“从 VSIX 安装”。也可以在下载目录运行以下命令。
 
 ```sh
-code --install-extension ./gora-vscode-0.8.0.vsix
+code --install-extension ./gora-vscode-0.9.0.vsix
 ```
 
 3. 打开可信文件夹中的 `.gr` 文件。使用 SSH、WSL 或开发容器时，请在工作区所在环境安装扩展和 SDK。扩展不会在不受信任的工作区启动工具。
@@ -42,6 +42,7 @@ main() => {
 | 运行 Gora 文件 / Run Gora File | `gorac run <文件>`，直接运行右键所选文件。命令面板中使用当前文件 |
 | 选择输入文件并运行 Gora… / Run Gora File with Input File… | 选择一个文件，执行 `gorac run <源码> -- <输入文件>` |
 | 使用上次的输入文件运行 Gora / Run Gora File with Last Input | 复用此源码上次选中的文件路径，读取已保存的内容 |
+| 用此输入文件重新运行 Gora / Rerun Gora with This Input | 从当前输入文件运行关联的源码。若有多份，先选一份 |
 | 打开上次的输入文件 / Open Last Input File | 打开与所选源码关联的输入文件，保留未保存的修改 |
 | 清除上次的输入文件记录 / Forget Last Input Selection | 在命令面板中清除当前源码的记录。磁盘文件不变 |
 | 运行 / Run | 编辑器右上角的按钮。依次选择 `gora.entry`、最近的项目入口或当前文件 |
@@ -66,6 +67,8 @@ main() => {
 
 要检查刚才传给程序的内容，在源码正文、标签页或资源管理器中右键选择**打开上次的输入文件**。已打开的输入文件会保留尚未保存的编辑。要取消关联，切回这份源码，在命令面板执行 **Gora: 清除上次的输入文件记录**。两项操作都不会运行程序、保存修改或删除文件，只在此源码有记录时显示。清除记录不会清除 VS Code 的任务或终端历史。
 
+改好输入并保存后，在**当前输入文件的正文**右键选择**用此输入文件重新运行 Gora**，或在命令面板中执行同名命令。只有已关联的输入文件才显示该命令。若多份源码共用一份输入，按文件名和所在目录选择要运行的源码，取消选择不会启动任务。切换到其他输入、移动文件或清除记录后，请重新检查关联。扩展不会替你保存修改。
+
 例如，将 Gora 2.6 SDK 的 [`examples/telemetry`](https://github.com/goralang/Gora/tree/v2.6.0/examples/telemetry) 复制到可写目录。把下列内容保存到 `读数 A.json`，右键该目录中的 `main.gr`，选择这份 JSON 文件。
 
 ```json
@@ -74,9 +77,26 @@ main() => {
 
 任务终端显示 `{"celsius":[80.0],"ids":[3],"labels":["C"]}`。将 `ids` 的第二项换成字符串 `"2"`，保存并重跑，会看到 `ids: at index 1: expected JSON integer`。详见[批量采样](https://github.com/goralang/Gora/blob/v2.6.0/docs/EXAMPLES.md#批量采样)。
 
-这三种右键运行都使用所选源码的目录，忽略 `gora.entry`。选择和复用输入文件适用于 Gora 2.2 及更高版本的命令行程序。
+右键运行都使用所选源码的目录，忽略 `gora.entry`。选择和复用输入文件适用于 Gora 2.2 及更高版本的命令行程序。
 
 VS Code 会在任务参数中[替换变量](https://code.visualstudio.com/docs/reference/variables-reference)。如果路径本身含有 `${workspaceFolder}` 等 `${…}` 写法，扩展会停止启动任务，防止选错文件。请改名或在终端中直接运行 `gorac`。
+
+## 入库汇总和构造字段提示
+
+将 [Gora 2.9 SDK 的 `examples/receiving`](https://github.com/goralang/Gora/tree/v2.9.0/examples/receiving) 复制到可写目录，在 VS Code 中打开副本。
+
+1. 右键 `main.gr`，点**选择输入文件并运行 Gora…**，选择 `sample.json`。程序以 1 退出。5 行中有 4 行合格，`issues` 指出下标 1 的 `quanity` 是未知字段。第一条合格的 `B` 数量为 0，排在 `A` 之后。
+2. 右键 `main.gr`，点**打开上次的输入文件**。把 `"quanity"` 改成 `"quantity"` 并保存。留在 JSON 正文，右键点**用此输入文件重新运行 Gora**。这次 5 行全部合格，`issues` 为空，退出码为 0。`groups` 按首次合格的顺序列出 `泵😀`、`B`、`A`，总量依次为 5、4、1。可对照 `valid.json` 和[示例说明](https://github.com/goralang/Gora/blob/v2.9.0/docs/EXAMPLES.md#入库汇总)。
+3. 打开 `library.gr`，查看 `Count(i, 0, 0)` 的 `first:`、`lines:` 和 `quantity:` 提示。把鼠标移到 `loop sku, total in counts` 的 `sku` 上，悬停显示 `loop sku: string`。按 F2 把这个循环变量改成 `code`，`Group(code, …)` 的首个参数旁会出现 `sku:`。可以先观察提示再撤销，无需保存。
+
+[构造字段提示](https://github.com/goralang/Gora/blob/v2.9.0/docs/guides/lsp.md#构造字段提示)需要 Gora 2.9 或更高版本的原生语言服务。若看不到提示，检查状态栏和 `editor.inlayHints.enabled` 设置。与字段同名的参数会省略提示。CLI 模式可以运行程序，不提供字段提示。
+
+在 `.gr` 文件中输入前缀并选中片段，按 Tab 切换占位符。这两个片段需要 Gora 2.9 或更高版本。
+
+| 前缀 | 用法 |
+| --- | --- |
+| `grdict` | 在空文件中生成完整的计数程序。保留默认值并保存，右键运行，依次输出 `2`、`A 2` 和 `B 1`。`len(counts)` 是不同键的数量。[`dict.get_or`](https://github.com/goralang/Gora/blob/v2.9.0/docs/spec/03-api.md#字典的缺键与空值) 只在键缺失时返回默认值。 |
+| `grpair` | 在已有字典的函数中插入 `loop key, value in counts`。可用它替换 `grdict` 最后的循环，按[字典插入顺序](https://github.com/goralang/Gora/blob/v2.9.0/docs/spec/01-language.md#遍历字典)打印键和值。 |
 
 ## 库存预检和局部变量
 
@@ -264,8 +284,8 @@ npm run package
 
 单元测试使用 TextMate 和 Oniguruma 验证实际着色。宿主测试覆盖无活动编辑器、其他文件处于活动状态、文件名含中文和空格、未保存修改等运行场景。传入 2.3 或更高版本 SDK 时，还会在临时工作区查找磁盘和未保存的符号、通过标准输入输出验证请求取消与后续查询、插入并运行三个片段。
 
-`test:sdk` 需要 2.5 或更高版本。Linux、macOS 和 Windows 的 CI 按固定 SHA-256 校验并解压对应的 2.8.0 便携包。除测试报告、超时、覆盖率和诊断外，还会在临时目录运行按列采样、按行采样和库存预检，核对输入路径、错误下标、参数提示、字段补全、悬停、定义和局部变量改名。扩展本身不进行这些下载。
+`test:sdk` 需要 2.5 或更高版本。Linux、macOS 和 Windows 的 CI 按固定 SHA-256 校验并解压对应的 2.9.0 便携包。除测试报告、超时、覆盖率和诊断外，还会在临时目录运行按列采样、按行采样、库存预检和入库汇总，核对输入路径、错误下标、参数提示、字段补全、构造字段提示、悬停、定义和局部变量改名。扩展本身不进行这些下载。
 
-`test:editor` 使用 VS Code 的文件选择器测试取消、同名文件隔离、打开和清除记录、重新选择、改名、未保存输入和实际参数。2.5 起还会验证光标运行、覆盖率、取消和多文件夹工作区。2.6 起验证按列采样、参数提示和数组片段。2.7 起验证按行采样、跨文件未保存的记录字段、刚输入的点、记录数组和四种字段读取片段。2.8 起验证嵌套作用域、引用、高亮、重命名、新片段及修正后重新运行的完整流程。请使用包含对应示例的完整 SDK。
+`test:editor` 使用 VS Code 的文件选择器测试取消、同名文件隔离、打开和清除记录、重新选择、改名、未保存输入、从共用输入重跑和实际参数。2.5 起还会验证光标运行、覆盖率、取消和多文件夹工作区。2.6 起验证按列采样、参数提示和数组片段。2.7 起验证按行采样、跨文件未保存的记录字段、刚输入的点、记录数组和四种字段读取片段。2.8 起验证嵌套作用域、引用、高亮、重命名、新片段及修正后重新运行的完整流程。2.9 起验证字典片段、改名后实时更新的字段提示和从 JSON 正文重跑入库汇总。请使用包含对应示例的完整 SDK。
 
 [变更记录](CHANGELOG.md) · [Apache-2.0](LICENSE) · [NOTICE](NOTICE)

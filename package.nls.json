@@ -1,11 +1,12 @@
 {
-  "description": "Edit and run Gora programs with local symbol navigation, reusable input files, Test Explorer and coverage.",
+  "description": "Edit, run and test Gora programs with record field hints, reusable input files, Test Explorer and coverage.",
   "gora.check.title": "Check",
   "gora.run.title": "Run",
   "gora.runFile.title": "Run Gora File",
   "gora.runFileWithInput.title": "Run Gora File with Input File…",
   "gora.runFileWithLastInput.title": "Run Gora File with Last Input",
   "gora.openLastInput.title": "Open Last Input File",
+  "gora.runFromInput.title": "Rerun Gora with This Input",
   "gora.forgetLastInput.title": "Forget Last Input Selection",
   "gora.dev.title": "Start Development Server",
   "gora.test.title": "Test Project",

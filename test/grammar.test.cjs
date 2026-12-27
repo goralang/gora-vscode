@@ -162,11 +162,18 @@ test('loop variables get distinct index and item scopes, including inline and co
   assert.deepEqual(tokens(source, 'variable.other.loop.item'), ['row', 'x', 'ch_1', 'x']);
 });
 
+test('dictionary keys and values keep distinct scopes beside get_or and nested pairs', () => {
+  const source = 'loop sku, total in counts { loop k,v in total { print(k, v) } }\n' +
+    'print(dict.get_or(counts, "loop ignored, name in counts", 0)) // loop a, b in data';
+  assert.deepEqual(tokens(source, 'variable.other.loop.index'), ['sku', 'k']);
+  assert.deepEqual(tokens(source, 'variable.other.loop.item'), ['total', 'v']);
+});
+
 test('Gora snippets have unique prefixes and a final tab stop', () => {
   const [contribution] = manifest.contributes.snippets;
   assert.equal(contribution.language, 'gora');
   const snippets = Object.values(require('../' + contribution.path));
   assert.deepEqual(snippets.map(s => s.prefix).sort(),
-    ['grbatch', 'grcolumn', 'grdefault', 'grfield', 'grfn', 'grjson', 'grloop', 'grloopi', 'grrow']);
+    ['grbatch', 'grcolumn', 'grdefault', 'grdict', 'grfield', 'grfn', 'grjson', 'grloop', 'grloopi', 'grpair', 'grrow']);
   for (const snippet of snippets) assert.ok(snippet.body.at(-1).endsWith('$0'));
 });

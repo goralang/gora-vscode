@@ -12,18 +12,34 @@ exports.insert = async (root, prefix, after, expected, type) => {
   const name = Object.keys(snippets).find(k => snippets[k].prefix === prefix);
   assert.ok(name, prefix);
   const file = path.join(root, prefix + (type || '') + '.gr');
-  const loop = prefix === 'grloopi';
-  fs.writeFileSync(file, loop ? 'main() => {\n\n}\n' : '\n' + after);
+  const pair = prefix === 'grpair';
+  const loop = prefix === 'grloopi' || pair;
+  const before = pair
+    ? 'import dict "std/dict"\nmain() => {\nlet~ counts = dict.new()\ncounts["B"] = 0\ncounts["A"] = 2'
+    : 'main() => {';
+  fs.writeFileSync(file, loop ? before + '\n\n}\n' : '\n' + after);
   const editor = await vscode.window.showTextDocument(vscode.Uri.file(file));
-  const line = loop ? 1 : 0;
+  const line = loop ? before.split('\n').length : 0;
   editor.selection = new vscode.Selection(line, 0, line, 0);
   await command('editor.action.insertSnippet', { langId: 'gora', name });
   if (loop) {
-    assert.equal(editor.document.getText(editor.selection), 'i');
-    await command('type', { text: 'idx' });
+    assert.equal(editor.document.getText(editor.selection), pair ? 'key' : 'i');
+    await command('type', { text: pair ? 'sku' : 'idx' });
     await command('jumpToNextSnippetPlaceholder');
-    assert.equal(editor.document.getText(editor.selection), 'item');
+    assert.equal(editor.document.getText(editor.selection), pair ? 'value' : 'item');
     await command('type', { text: 'entry' });
+  } else if (prefix === 'grdict') {
+    assert.ok(editor.document.getText().includes('loop sku in ["A", "B", "A"] {'));
+    assert.equal(editor.document.getText(editor.selection), 'counts');
+    await command('type', { text: 'totals' });
+    await command('jumpToNextSnippetPlaceholder');
+    assert.equal(editor.document.getText(editor.selection), 'sku');
+    await command('type', { text: 'id' });
+    await command('jumpToNextSnippetPlaceholder');
+    assert.equal(editor.document.getText(editor.selection), '["A", "B", "A"]');
+    // Replace the literal in one edit. Typing a whole expression through
+    // VS Code's type command can insert another closing quote and bracket.
+    assert.ok(await editor.edit(edit => edit.replace(editor.selection, '["泵😀", "B", "泵😀"]')));
   } else if (prefix === 'grrow') {
     assert.equal(editor.document.getText(editor.selection), 'Reading');
     await command('type', { text: 'Sensor' });
@@ -35,7 +51,15 @@ exports.insert = async (root, prefix, after, expected, type) => {
   }
   await command('leaveSnippet');
   const text = editor.document.getText();
-  if (loop) {
+  if (pair) {
+    assert.ok(text.includes('loop sku, entry in counts'), text);
+    assert.ok(text.includes('print(sku, entry)'), text);
+  } else if (prefix === 'grdict') {
+    assert.ok(text.includes('loop id in ["泵😀", "B", "泵😀"] {'), text);
+    assert.ok(text.includes('totals[id] = dict.get_or(totals, id, 0) + 1'), text);
+    assert.ok(text.includes('loop id, qty in totals'), text);
+    assert.ok(text.includes('print(id, qty)'), text);
+  } else if (loop) {
     assert.ok(text.includes('loop idx, entry in [10, 20]'), text);
     assert.ok(text.includes('print(idx, entry)'), text);
   } else if (prefix === 'grdefault') {
