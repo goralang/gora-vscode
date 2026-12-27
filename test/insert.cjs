@@ -12,11 +12,19 @@ exports.insert = async (root, prefix, after, expected, type) => {
   const name = Object.keys(snippets).find(k => snippets[k].prefix === prefix);
   assert.ok(name, prefix);
   const file = path.join(root, prefix + (type || '') + '.gr');
-  fs.writeFileSync(file, '\n' + after);
+  const loop = prefix === 'grloopi';
+  fs.writeFileSync(file, loop ? 'main() => {\n\n}\n' : '\n' + after);
   const editor = await vscode.window.showTextDocument(vscode.Uri.file(file));
-  editor.selection = new vscode.Selection(0, 0, 0, 0);
+  const line = loop ? 1 : 0;
+  editor.selection = new vscode.Selection(line, 0, line, 0);
   await command('editor.action.insertSnippet', { langId: 'gora', name });
-  if (prefix === 'grrow') {
+  if (loop) {
+    assert.equal(editor.document.getText(editor.selection), 'i');
+    await command('type', { text: 'idx' });
+    await command('jumpToNextSnippetPlaceholder');
+    assert.equal(editor.document.getText(editor.selection), 'item');
+    await command('type', { text: 'entry' });
+  } else if (prefix === 'grrow') {
     assert.equal(editor.document.getText(editor.selection), 'Reading');
     await command('type', { text: 'Sensor' });
   } else if (type && type !== 'int') {
@@ -27,7 +35,13 @@ exports.insert = async (root, prefix, after, expected, type) => {
   }
   await command('leaveSnippet');
   const text = editor.document.getText();
-  if (prefix === 'grfield') {
+  if (loop) {
+    assert.ok(text.includes('loop idx, entry in [10, 20]'), text);
+    assert.ok(text.includes('print(idx, entry)'), text);
+  } else if (prefix === 'grdefault') {
+    assert.ok(text.includes('fallback: ' + type + '): result[' + type + ', string]'), text);
+    assert.ok(text.includes('json.get_' + type + '_or(row, "quantity", fallback)'), text);
+  } else if (prefix === 'grfield') {
     assert.ok(text.includes('result[' + type + ', string]'), text);
     assert.ok(text.includes('json.get_' + type + '(row, "id")'), text);
   } else if (prefix === 'grcolumn') {

@@ -7,13 +7,13 @@ const os = require('node:os');
 const path = require('node:path');
 
 const digests = {
-  linux: '2706ea021835e16857dfd4acecffc83f84651ac68a190b4db237c99b936d2e89',
-  darwin: 'c58a3cf0876df0218da9e0c2e04e176433f95b85daa5274a0c6ca3449425cb63',
-  win32: 'ea38421dde79c21e0ac92613aa9cc8284f9f2ce705972820c1dfa16fe8ae466a'
+  linux: 'b64d69f54d3907559c177243f89c9f9a1102385df036bf0884e8ab4cdb14d28e',
+  darwin: 'ee82cdfe10f798c251175e901e88281b124b9de694c3ef8bb028db5f6cc0e373',
+  win32: 'cb292a2d66e3c058154464d89960357d49432f4a0f194bcd5670b4d7c5247fda'
 };
 assert.equal(process.arch, 'x64');
 const win = process.platform === 'win32';
-const version = 'v2.7.0';
+const version = 'v2.8.0';
 const name = 'gorac_' + version + '_' + (win ? 'windows' : process.platform) + '_amd64.' + (win ? 'zip' : 'tar.gz');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gora-ci-'));
 try {

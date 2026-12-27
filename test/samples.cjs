@@ -42,8 +42,8 @@ exports.language = async (exe, cwd, calls, inspect) => {
       const lines = text.slice(0, start + key.length).split('\n');
       return { line: lines.length - 1, character: lines.at(-1).length };
     }
-    const ask = (method, key) => rpc.sendRequest('textDocument/' + method, {
-      textDocument: { uri }, position: at(key)
+    const ask = (method, key, extra = {}) => rpc.sendRequest('textDocument/' + method, {
+      textDocument: { uri }, position: at(key), ...extra
     });
     for (const [key, label, active] of calls) {
       const result = await ask('signatureHelp', key);

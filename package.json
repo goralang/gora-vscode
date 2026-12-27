@@ -2,7 +2,7 @@
   "name": "gora-vscode",
   "displayName": "Gora",
   "description": "%description%",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "goralang",
   "license": "Apache-2.0",
   "repository": {
@@ -110,6 +110,18 @@
         "enablement": "isWorkspaceTrusted"
       },
       {
+        "command": "gora.openLastInput",
+        "title": "%gora.openLastInput.title%",
+        "category": "Gora",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "gora.forgetLastInput",
+        "title": "%gora.forgetLastInput.title%",
+        "category": "Gora",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "gora.dev",
         "title": "%gora.dev.title%",
         "category": "Gora",
@@ -181,6 +193,14 @@
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourcePath in gora.inputSources"
         },
         {
+          "command": "gora.openLastInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourcePath in gora.inputSources"
+        },
+        {
+          "command": "gora.forgetLastInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourcePath in gora.inputSources"
+        },
+        {
           "command": "gora.dev",
           "when": "editorLangId == gora && resourceScheme == file"
         },
@@ -237,9 +257,14 @@
           "group": "1_run@3"
         },
         {
+          "command": "gora.openLastInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourcePath in gora.inputSources",
+          "group": "1_run@4"
+        },
+        {
           "command": "gora.runTestFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && editorLangId == gora && resourceFilename =~ /_test\\.gr$/",
-          "group": "1_run@4"
+          "group": "1_run@5"
         }
       ],
       "editor/title/context": [
@@ -259,9 +284,14 @@
           "group": "1_run@3"
         },
         {
+          "command": "gora.openLastInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && resourcePath in gora.inputSources",
+          "group": "1_run@4"
+        },
+        {
           "command": "gora.runTestFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && resourceFilename =~ /_test\\.gr$/",
-          "group": "1_run@4"
+          "group": "1_run@5"
         }
       ],
       "explorer/context": [
@@ -281,9 +311,14 @@
           "group": "1_run@3"
         },
         {
+          "command": "gora.openLastInput",
+          "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && !explorerResourceIsFolder && !listMultiSelection && resourcePath in gora.inputSources",
+          "group": "1_run@4"
+        },
+        {
           "command": "gora.runTestFile",
           "when": "isWorkspaceTrusted && resourceScheme == file && resourceExtname == .gr && !explorerResourceIsFolder && !listMultiSelection && resourceFilename =~ /_test\\.gr$/",
-          "group": "1_run@4"
+          "group": "1_run@5"
         }
       ]
     },

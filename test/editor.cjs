@@ -196,6 +196,7 @@ exports.run = async function () {
   else if (mode === 'input-file') await require('./input.cjs').verify(root, until);
   else if (mode === 'columns') await require('./hints.cjs').verify(root, until);
   else if (mode === 'rows') await require('./rowEditor.cjs').verify(root, until);
+  else if (mode === 'inventory' || mode === 'inventory-lsp') await require('./inventoryEditor.cjs').verify(root, mode, until);
   else if (['test-file', 'testing', 'test-control', 'multi-root'].includes(mode)) await require('./testing.cjs').verify(root, mode, until);
   else await checkEditor(root, mode);
   console.log('PASSED Gora extension host: ' + mode);

@@ -101,6 +101,38 @@ function missingInput() {
     : 'The previous files are unavailable. Choose an input file to run this Gora file.');
 }
 
+async function forgetLastInput(resource?: vscode.Uri) {
+  const uri = resource ?? active().uri;
+  if (uri.scheme !== 'file' || !inputs.delete(uri.fsPath)) return;
+  await updateInputMenus();
+  const name = basename(uri.fsPath);
+  vscode.window.setStatusBarMessage(vscode.env.language.startsWith('zh')
+    ? `已清除 ${name} 的输入文件记录。` : `Cleared the input selection for ${name}.`, 3000);
+}
+
+// Resolve both files before opening or rerunning. The invocation helper
+// checks the paths without starting the compiler or a VS Code task.
+async function lastRun(uri: vscode.Uri) {
+  const input = uri.scheme === 'file' && inputs.get(uri.fsPath);
+  if (!input) throw missingInput();
+  try {
+    const run = await gorac.invocation('runFileWithInput', uri.fsPath, undefined, '', input.fsPath);
+    if (inputs.get(uri.fsPath) === input) return { ...run, input };
+  } catch {
+    // A rename outside the editor can invalidate either path. Preserve a
+    // newer selection made while the file checks were outstanding.
+    if (inputs.get(uri.fsPath) !== input) return;
+    inputs.delete(uri.fsPath);
+    await updateInputMenus();
+    throw missingInput();
+  }
+}
+
+async function openLastInput(resource?: vscode.Uri) {
+  const previous = await lastRun(resource ?? active().uri);
+  if (previous) await vscode.commands.executeCommand('vscode.open', previous.input, { preview: false });
+}
+
 async function task(requested: gorac.Action | 'runFileWithLastInput', resource?: vscode.Uri) {
   // Explorer and tab menus can target a file other than the active editor.
   const uri = resource ?? active().uri;
@@ -108,26 +140,12 @@ async function task(requested: gorac.Action | 'runFileWithLastInput', resource?:
   const folder = vscode.workspace.getWorkspaceFolder(uri);
   const repeat = requested === 'runFileWithLastInput';
   const command = repeat ? 'runFileWithInput' : requested;
-  let input: vscode.Uri | undefined;
-  if (command === 'runFileWithInput') {
-    input = repeat ? inputs.get(uri.fsPath) : await pickInput(uri);
-    if (!input) {
-      if (repeat) throw missingInput();
-      return;
-    }
-  }
-  const { cwd, args } = await gorac.invocation(command, uri.fsPath, folder?.uri.fsPath,
-    config(uri).get('entry', ''), input?.fsPath).catch(async error => {
-      if (!repeat || !input) throw error;
-      // An external rename or deletion may not have generated an editor event.
-      // Do not erase a newer selection made while the old paths were checked.
-      if (inputs.get(uri.fsPath) === input) {
-        inputs.delete(uri.fsPath);
-        await updateInputMenus();
-      }
-      throw missingInput();
-    });
-  if (repeat && inputs.get(uri.fsPath) !== input) return;
+  const previous = repeat ? await lastRun(uri) : undefined;
+  if (repeat && !previous) return;
+  const input = previous?.input ?? (command === 'runFileWithInput' ? await pickInput(uri) : undefined);
+  if (command === 'runFileWithInput' && !input) return;
+  const { cwd, args } = previous ?? await gorac.invocation(command, uri.fsPath, folder?.uri.fsPath,
+    config(uri).get('entry', ''), input?.fsPath);
   // The picker may stay open while either the source or the input changes.
   checkSaved(cwd, uri, input);
   if (command === 'runTestFile' && folder && explorer && discoverable(folder.uri.fsPath, uri.fsPath)) {
@@ -322,6 +340,8 @@ export async function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('gora.runFile', (uri?: vscode.Uri) => task('runFile', uri).catch(report)),
     vscode.commands.registerCommand('gora.runFileWithInput', (uri?: vscode.Uri) => task('runFileWithInput', uri).catch(report)),
     vscode.commands.registerCommand('gora.runFileWithLastInput', (uri?: vscode.Uri) => task('runFileWithLastInput', uri).catch(report)),
+    vscode.commands.registerCommand('gora.openLastInput', (uri?: vscode.Uri) => openLastInput(uri).catch(report)),
+    vscode.commands.registerCommand('gora.forgetLastInput', (uri?: vscode.Uri) => forgetLastInput(uri).catch(report)),
     vscode.commands.registerCommand('gora.runTestFile', (uri?: vscode.Uri) => task('runTestFile', uri).catch(report)),
     vscode.commands.registerCommand('gora.refreshTests', async () => {
       await queue;

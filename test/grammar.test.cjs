@@ -151,11 +151,22 @@ test('an unfinished call does not swallow the next line', () => {
   assert.ok(tokens(source, 'string.quoted.double').includes('continue'));
 });
 
+test('loop variables get distinct index and item scopes, including inline and compact headers', () => {
+  const source = [
+    'loop i, row in rows { loop j,x in row.tags { print(i,j) } }',
+    'loop _2 , ch_1 in "loop a, b in xs" {}',
+    'loop x in values { print(x) } // loop fake, y in xs',
+    'loop i, item into xs {}', 'let in = 1', 'myloop i,x in values {}'
+  ].join('\n');
+  assert.deepEqual(tokens(source, 'variable.other.loop.index'), ['i', 'j', '_2']);
+  assert.deepEqual(tokens(source, 'variable.other.loop.item'), ['row', 'x', 'ch_1', 'x']);
+});
+
 test('Gora snippets have unique prefixes and a final tab stop', () => {
   const [contribution] = manifest.contributes.snippets;
   assert.equal(contribution.language, 'gora');
   const snippets = Object.values(require('../' + contribution.path));
   assert.deepEqual(snippets.map(s => s.prefix).sort(),
-    ['grbatch', 'grcolumn', 'grfield', 'grfn', 'grjson', 'grloop', 'grrow']);
+    ['grbatch', 'grcolumn', 'grdefault', 'grfield', 'grfn', 'grjson', 'grloop', 'grloopi', 'grrow']);
   for (const snippet of snippets) assert.ok(snippet.body.at(-1).endsWith('$0'));
 });

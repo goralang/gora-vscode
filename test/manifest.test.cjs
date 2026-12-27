@@ -69,7 +69,28 @@ test('repeat input menus are restricted to the exact local sources with a select
     assert.equal(previous.when, select.when + ' && resourcePath in gora.inputSources');
     if (name !== 'commandPalette') {
       assert.equal(previous.group, '1_run@3');
-      assert.equal(menus[name].find(c => c.command === 'gora.runTestFile').group, '1_run@4');
+      assert.equal(menus[name].find(c => c.command === 'gora.runTestFile').group, '1_run@5');
+    }
+  }
+});
+
+test('open follows the selected source, forget is only in the command palette', () => {
+  const { commands, menus } = manifest.contributes;
+  const open = 'gora.openLastInput';
+  const forget = 'gora.forgetLastInput';
+  for (const id of [open, forget]) {
+    assert.equal(commands.find(c => c.command === id).enablement, 'isWorkspaceTrusted');
+    assert.match(chinese[id + '.title'], /上次的输入文件/);
+  }
+  for (const name of ['editor/context', 'editor/title/context', 'explorer/context', 'commandPalette']) {
+    const item = menus[name].find(c => c.command === open);
+    const repeat = menus[name].find(c => c.command === 'gora.runFileWithLastInput');
+    assert.equal(item.when, repeat.when);
+    const clear = menus[name].find(c => c.command === forget);
+    if (name === 'commandPalette') assert.equal(clear.when, repeat.when);
+    else {
+      assert.equal(item.group, '1_run@4');
+      assert.equal(clear, undefined);
     }
   }
 });

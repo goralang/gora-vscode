@@ -79,6 +79,7 @@ test_after() => true
   const [, major, minor] = /^gorac v(\d+)\.(\d+)\./.exec(banner);
   if (+major > 2 || +minor >= 6) await require('./columns.cjs').verify(exe, root);
   if (+major > 2 || +minor >= 7) await require('./rows.cjs').verify(exe, root);
+  if (+major > 2 || +minor >= 8) await require('./inventory.cjs').verify(exe, root);
 }
 
 (async () => {

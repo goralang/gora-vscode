@@ -1,6 +1,6 @@
 # Gora for VS Code
 
-在 VS Code 中编辑、运行和测试 `.gr` 文件。右键可直接运行，也可[选择或复用输入文件](#选择输入文件运行)。搭配 [Gora v2.7.0](https://github.com/goralang/Gora/releases/tag/v2.7.0)，可以[补全记录字段、查看类型并跳到声明](#记录字段和按行采样)，在[测试视图](#在测试视图运行一个用例)单独运行用例并查看覆盖率。扩展使用本机的 `gorac`，不下载或捆绑编译器。
+在 VS Code 中编辑、运行和测试 `.gr` 文件。右键可以直接运行，也可以[选择、打开或复用输入文件](#选择输入文件运行)。搭配 [Gora v2.8.0](https://github.com/goralang/Gora/releases/tag/v2.8.0)，可以在[库存预检](#库存预检和局部变量)示例中逐行检查 JSON，跳到循环变量的声明，按作用域查找引用和重命名。可在[测试视图](#在测试视图运行一个用例)单独运行用例并查看覆盖率。扩展使用本机的 `gorac`，不下载或捆绑编译器。
 
 ## 安装
 
@@ -8,7 +8,7 @@
 2. 从 [GitHub Releases](https://github.com/goralang/gora-vscode/releases/latest) 下载 `.vsix` 和 `SHA256SUMS`。核对 SHA-256 后，在扩展视图的“…”菜单选择“从 VSIX 安装”。也可以在下载目录运行以下命令。
 
 ```sh
-code --install-extension ./gora-vscode-0.7.0.vsix
+code --install-extension ./gora-vscode-0.8.0.vsix
 ```
 
 3. 打开可信文件夹中的 `.gr` 文件。使用 SSH、WSL 或开发容器时，请在工作区所在环境安装扩展和 SDK。扩展不会在不受信任的工作区启动工具。
@@ -42,6 +42,8 @@ main() => {
 | 运行 Gora 文件 / Run Gora File | `gorac run <文件>`，直接运行右键所选文件。命令面板中使用当前文件 |
 | 选择输入文件并运行 Gora… / Run Gora File with Input File… | 选择一个文件，执行 `gorac run <源码> -- <输入文件>` |
 | 使用上次的输入文件运行 Gora / Run Gora File with Last Input | 复用此源码上次选中的文件路径，读取已保存的内容 |
+| 打开上次的输入文件 / Open Last Input File | 打开与所选源码关联的输入文件，保留未保存的修改 |
+| 清除上次的输入文件记录 / Forget Last Input Selection | 在命令面板中清除当前源码的记录。磁盘文件不变 |
 | 运行 / Run | 编辑器右上角的按钮。依次选择 `gora.entry`、最近的项目入口或当前文件 |
 | 启动开发服务器 / Start Development Server | `gorac dev`，用 Ctrl+C 或终止任务停服 |
 | 运行文件中的测试 / Run Gora Tests in File | 在 `*_test.gr` 上右键，运行所选文件的全部测试 |
@@ -62,6 +64,8 @@ main() => {
 
 扩展按源码的完整路径分别记住选择，重新加载窗口后需重选。文件路径仍会显示在 VS Code 任务和终端中。在 VS Code 中移动、改名或删除相关文件会清除这项记录。若在编辑器外删除输入文件，下一次复用会停止并提示重选。请先保存源码和输入文件。普通的“运行 Gora 文件”始终不带输入参数。
 
+要检查刚才传给程序的内容，在源码正文、标签页或资源管理器中右键选择**打开上次的输入文件**。已打开的输入文件会保留尚未保存的编辑。要取消关联，切回这份源码，在命令面板执行 **Gora: 清除上次的输入文件记录**。两项操作都不会运行程序、保存修改或删除文件，只在此源码有记录时显示。清除记录不会清除 VS Code 的任务或终端历史。
+
 例如，将 Gora 2.6 SDK 的 [`examples/telemetry`](https://github.com/goralang/Gora/tree/v2.6.0/examples/telemetry) 复制到可写目录。把下列内容保存到 `读数 A.json`，右键该目录中的 `main.gr`，选择这份 JSON 文件。
 
 ```json
@@ -73,6 +77,42 @@ main() => {
 这三种右键运行都使用所选源码的目录，忽略 `gora.entry`。选择和复用输入文件适用于 Gora 2.2 及更高版本的命令行程序。
 
 VS Code 会在任务参数中[替换变量](https://code.visualstudio.com/docs/reference/variables-reference)。如果路径本身含有 `${workspaceFolder}` 等 `${…}` 写法，扩展会停止启动任务，防止选错文件。请改名或在终端中直接运行 `gorac`。
+
+## 库存预检和局部变量
+
+将 [Gora 2.8 SDK 的 `examples/inventory`](https://github.com/goralang/Gora/tree/v2.8.0/examples/inventory) 整个目录复制到可写位置。这个例子只校验数据，不写入库存。
+
+1. 右键 `main.gr`，选择**选择输入文件并运行 Gora…**，打开 `sample.json`。第一次运行预期以 1 退出。`valid` 有两条合格记录，`issues` 有三个问题。`row` 是从 0 开始的数组下标。
+2. 右键同一份 `main.gr`，选择**打开上次的输入文件**。把第二条记录的 `"quantity": -2, "active": null` 改成 `"quantity": 2`，把第四条记录的 `"label": "D4"` 改成 `"sku": "D4"` 并保存。
+3. 在资源管理器右键 `main.gr`，选择**使用上次的输入文件运行 Gora**。应看到四条合格记录和空的 `issues`，退出码为 0。可对照原目录的 `valid.json`。`json.get_bool_or` 仅在缺少 `active` 时使用默认值，原有的 `false` 会保留。见[示例说明](https://github.com/goralang/Gora/blob/v2.8.0/docs/EXAMPLES.md#库存预检)。
+4. 在 `library.gr` 中把光标放到 `Issue(i, ... )` 的 `i` 上。按 F12 跳到 `loop i, row in doc`，按 Shift+F12 查找引用。悬停显示 `loop i: int`，声明和读取分别高亮。按 F2 输入 `sourceIndex`，检查改名范围后可撤销。内层重新声明的同名变量不会跟着改名。
+
+[局部变量导航](https://github.com/goralang/Gora/blob/v2.8.0/docs/guides/lsp.md#局部变量)需要 2.8 或更高版本的原生语言服务。支持参数、局部绑定、循环变量、匹配变量和路由请求参数，包括当前文件未保存的修改。先修复语法和重复声明错误，选择文件中尚未使用的标识符。CLI 模式不提供此功能。
+
+在 `.gr` 文件中输入前缀并选中片段，或执行“插入代码片段”搜索 `Gora 2.8`。
+
+| 前缀 | 位置 | 用法 |
+| --- | --- | --- |
+| `grloopi` | 函数体 | 依次修改下标名、元素名和要遍历的值。默认在 `main` 中输出 `0 10` 和 `1 20` |
+| `grdefault` | 文件开头 | 生成 `readOr` 函数。选择 `int`、`string`、`float` 或 `bool` 后，默认值参数、结果类型和读取函数名同步更新。已有 `json` 导入时只保留一份 |
+
+例如，新建一个空文件，插入 `grdefault` 并保留默认选项。接在片段后面写下面的程序。右键运行，输出依次为 `1`、`0` 和 `expected JSON integer`。显式 `null` 仍会触发类型错误。
+
+```gora
+main() => {
+    json.decode("[{}, {\"quantity\":0}, {\"quantity\":null}]") ? {
+        ok(rows) => {
+            loop row in rows {
+                readOr(row, 1) ? {
+                    ok(n) => { print(n) }
+                    err(e) => { print(e) }
+                }
+            }
+        }
+        err(e) => { print(e) }
+    }
+}
+```
 
 ## 记录字段和按行采样
 
@@ -224,8 +264,8 @@ npm run package
 
 单元测试使用 TextMate 和 Oniguruma 验证实际着色。宿主测试覆盖无活动编辑器、其他文件处于活动状态、文件名含中文和空格、未保存修改等运行场景。传入 2.3 或更高版本 SDK 时，还会在临时工作区查找磁盘和未保存的符号、通过标准输入输出验证请求取消与后续查询、插入并运行三个片段。
 
-`test:sdk` 需要 2.5 或更高版本。Linux、macOS 和 Windows 的 CI 按固定 SHA-256 校验并解压对应的 2.7.0 便携包。除测试报告、超时、覆盖率和诊断外，还会在临时目录运行按列和按行采样，核对输入路径、错误下标、参数提示、字段补全、悬停和定义。扩展本身不进行这些下载。
+`test:sdk` 需要 2.5 或更高版本。Linux、macOS 和 Windows 的 CI 按固定 SHA-256 校验并解压对应的 2.8.0 便携包。除测试报告、超时、覆盖率和诊断外，还会在临时目录运行按列采样、按行采样和库存预检，核对输入路径、错误下标、参数提示、字段补全、悬停、定义和局部变量改名。扩展本身不进行这些下载。
 
-`test:editor` 使用 VS Code 的文件选择器测试取消、同名文件隔离、重新选择、改名、未保存输入和实际参数。2.5 起还会验证光标运行、覆盖率、取消和多文件夹工作区。2.6 起验证按列采样、参数提示和数组片段。2.7 起验证按行采样、跨文件未保存的记录字段、刚输入的点、记录数组和四种字段读取片段。请使用包含对应示例的完整 SDK。
+`test:editor` 使用 VS Code 的文件选择器测试取消、同名文件隔离、打开和清除记录、重新选择、改名、未保存输入和实际参数。2.5 起还会验证光标运行、覆盖率、取消和多文件夹工作区。2.6 起验证按列采样、参数提示和数组片段。2.7 起验证按行采样、跨文件未保存的记录字段、刚输入的点、记录数组和四种字段读取片段。2.8 起验证嵌套作用域、引用、高亮、重命名、新片段及修正后重新运行的完整流程。请使用包含对应示例的完整 SDK。
 
 [变更记录](CHANGELOG.md) · [Apache-2.0](LICENSE) · [NOTICE](NOTICE)

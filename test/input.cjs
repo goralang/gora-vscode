@@ -45,6 +45,13 @@ exports.verify = async (root, until) => {
     assert.ok(!vscode.tasks.taskExecutions.some(e => e.task.definition.type === 'gora'));
   }
   const again = 'gora.runFileWithLastInput';
+  const open = 'gora.openLastInput';
+  const forget = 'gora.forgetLastInput';
+  async function checkOpen(target, expected) {
+    await command(open, target);
+    await until(() => vscode.window.activeTextEditor?.document.uri.toString() === expected.toString());
+    await noTask();
+  }
   async function checkRun(target, repeat = false, expected = input, sourceFile = source) {
     if (repeat) await command(again, target);
     else await pick(target);
@@ -79,6 +86,18 @@ exports.verify = async (root, until) => {
     await checkRun(second, false, secondInput, second);
     await checkRun(source, true);
     await checkRun(second, true, secondInput, second);
+    // The explicit URI wins over the active editor, including a different
+    // source with the same basename. Opening or forgetting never runs it.
+    await vscode.window.showTextDocument(second);
+    await checkOpen(source, input);
+    await command(forget, source);
+    await command(again, source);
+    await noTask();
+    assert.equal(fs.readFileSync(input.fsPath, 'utf8'), '{"ids":[42]}');
+    await checkOpen(second, secondInput);
+    await checkRun(second, true, secondInput, second);
+    await command('workbench.action.closeAllEditors');
+    await checkRun(source);
     // Invalidate an entire folder on a workspace rename, even if it returns.
     const moved = vscode.Uri.file(otherDir + ' moved');
     for (const [from, to] of [[vscode.Uri.file(otherDir), moved], [moved, vscode.Uri.file(otherDir)]]) {
@@ -90,21 +109,33 @@ exports.verify = async (root, until) => {
     await noTask();
     const data = await vscode.window.showTextDocument(input);
     assert.ok(await data.edit(edit => edit.insert(new vscode.Position(0, 0), ' ')));
+    await checkOpen(source, input);
+    assert.equal(data.document.getText(), ' {"ids":[42]}');
     await pick(source);
     await command(again, source);
     await noTask();
     assert.ok(data.document.isDirty);
     assert.equal(fs.readFileSync(input.fsPath, 'utf8'), '{"ids":[42]}');
     await command('workbench.action.revertAndCloseActiveEditor');
-    const editor = await vscode.window.showTextDocument(source);
+    await vscode.window.showTextDocument(source);
+    await checkOpen(undefined, input);
+    await vscode.window.showTextDocument(source);
+    await command(forget);
+    await command(again);
+    await noTask();
+    await checkRun();
     await checkRun(undefined, true);
     await checkRun();
     const next = vscode.Uri.file(path.join(dir, 'zzz 第二份.json'));
     fs.writeFileSync(next.fsPath, '[]');
     await checkRun(source, false, next);
     await checkRun(undefined, true, next);
+    await checkOpen(source, next);
+    await command('workbench.action.closeActiveEditor');
+    await vscode.window.showTextDocument(source);
     fs.unlinkSync(next.fsPath);
-    await command(again, source);
+    await command(open, source);
+    assert.equal(vscode.window.activeTextEditor.document.uri.toString(), source.toString());
     await noTask();
     // A missing path is forgotten, even if another file later reuses the name.
     fs.writeFileSync(next.fsPath, '{}');
@@ -123,11 +154,15 @@ exports.verify = async (root, until) => {
     fs.copyFileSync(source.fsPath, other);
     await command('gora.runFile', vscode.Uri.file(other));
     await noTask();
+    const editor = await vscode.window.showTextDocument(source);
     assert.ok(await editor.edit(edit => edit.insert(new vscode.Position(0, 0), '// unsaved\n')));
     await command('gora.runFileWithInput', source);
     await command(again, source);
     await noTask();
     assert.ok(editor.document.isDirty);
+    await checkOpen(source, input);
+    assert.ok(editor.document.isDirty);
+    console.log('Verified open and forget per source without starting a task, saving or deleting input');
     console.log('Verified last input per source, cancellation, replacement, renames, missing and dirty paths');
   } finally {
     sub.dispose();
